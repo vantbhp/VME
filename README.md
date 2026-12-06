@@ -11,7 +11,7 @@
 [![Code License: Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-2563EB.svg)](LICENSE)
 [![Weights License: Gemma ToS](https://img.shields.io/badge/Weights-Gemma%20ToS-7C3AED.svg)](NOTICE)
 
-**VME-1.0** (`vantbhp/VME-1.0`) is an open-source, non-commercial research project that upcycles **`google/gemma-4-12B`** (Base, never `-it`) into a **12-24-12 Adaptive-Depth Looped Multimodal Transformer** for Vietnamese K-12 education (**GDPT 2018**, updated per **Thông tư 17/2025/TT-BGDĐT**), engineered to train end-to-end on a **single 96GB GPU** (Google Colab G4 — NVIDIA RTX PRO 6000 Blackwell Server Edition) and run locally in **4-bit (~9GB VRAM)** on consumer RTX 3060 / 4060 GPUs.
+**VME-1.0** (`vantbhp/VME-1.0`) is an open-source, non-commercial research project that upcycles **`google/gemma-4-12B`** (Base, never `-it`) into a **12-24-12 Adaptive-Depth Looped Multimodal Transformer** for Vietnamese K-12 education (**GDPT 2018**, updated per **Thông tư 17/2025/TT-BGDĐT**), trained end-to-end on a **single 96GB GPU** (**AWS EC2 `g7e.4xlarge` — 1× NVIDIA RTX PRO 6000 Blackwell 96GB**) and deployable locally on consumer GPUs in **Mixed-16GB-QAT (~10.2 GB VRAM + TurboQuant-3bit `5.175×` KV)** or **4-bit NF4 (~7.2 GB VRAM)**.
 
 ```text
 Stage 0 (Init) ──► Stage 1 (SFT) ──► Stage 2 (DPO) ──► Stage 3 (RFT / GRPO) ──► Stage 4 (Adaptive Gate)
@@ -64,7 +64,7 @@ Looped Transformers only justify their architectural complexity if **Pass 2 (Sys
 Inspect the entire Looped Transformer mechanism in a single readable module — no monolithic trainer hacks required:
 
 - **Standalone modeling module:** [`architecture/modeling_gemma4_loop.py`](architecture/modeling_gemma4_loop.py) (drop-in standalone architecture file) and [`architecture/modeling_vme_loop.py`](architecture/modeling_vme_loop.py) (full multi-stage training & KV-proxy wrapper).
-- **Interactive Colab Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb) (`notebooks/demo_pass1_vs_pass2_colab.ipynb`) for side-by-side Pass 1 vs Pass 2 inspection, plus [`notebooks/colab_g4_quickstart.ipynb`](notebooks/colab_g4_quickstart.ipynb) for full 4-stage Colab G4 execution.
+- **Interactive Notebooks:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb) (`notebooks/demo_pass1_vs_pass2_colab.ipynb`) for side-by-side Pass 1 vs Pass 2 inspection, plus [`notebooks/colab_g4_quickstart.ipynb`](notebooks/colab_g4_quickstart.ipynb) for single-GPU 96GB quickstart execution (originally authored for 1× RTX PRO 6000; full VME-1.0 training ran on **AWS EC2 `g7e.4xlarge`**).
 
 ### Why This Upcycling Design Works Without Distribution Shock
 
@@ -84,10 +84,10 @@ python -m architecture.verify_step0_identity --synthetic
 ```
 
 Verified local output on this codebase:
-- `pytest -q`: **24 passed**
+- `pytest -q`: **38 passed**
 - `verify_step0_identity --synthetic`: `abs_loss_diff = 0.0`, `max_logit_abs_diff = 0.0`, `max_pass2_vs_pass1_hidden_diff = 0.0`, `alpha_step0_value = 0.0`, `alpha_step0_grad_norm = 0.022072`, `kv_cache_len_pass1 = 16`, `kv_cache_len_pass2 = 16`, `passed = true`.
 
-For full 12B verification on Colab G4 (96GB BF16):
+For full 12B verification on **AWS EC2 `g7e.4xlarge` (1× NVIDIA RTX PRO 6000 Blackwell 96GB, BF16)**:
 
 ```bash
 python -m architecture.verify_step0_identity --model-id google/gemma-4-12B --dtype bfloat16
@@ -101,7 +101,7 @@ We ship **zero copyrighted NXBGDVN textbook PDFs or verbatim textbook text** and
 
 | Hugging Face Artifact | Role | Provenance & Compliance |
 | :--- | :--- | :--- |
-| **`vantbhp/VME-1.0`** | Looped 12-24-12 Model Weights (BF16 / FP8 / 4-bit ~9GB) | Upcycled from `google/gemma-4-12B` under **Gemma Terms of Use** ([Model Card](docs/MODEL_CARD_HF.md)) |
+| **`vantbhp/VME-1.0`** | Looped 12-24-12 Model Weights (BF16 / Mixed-16GB-QAT / 4-bit NF4 `7.2 GB`) | Upcycled from `google/gemma-4-12B` under **Gemma Terms of Use** ([Model Card](docs/MODEL_CARD_HF.md)) |
 | **`vantbhp/VME-1.0-STEM-Socratic-VN`** | STEM & Socratic Vietnamese Reasoning Dataset | 3-Teacher Council (**2/3 Majority Vote** + SymPy equivalence + JSON rubric rejection sampling): `DeepSeek-V4.1-Flash-1017` + `Qwen4-35B-A3B` + `openai/gpt-oss-120b` ([Dataset Card](docs/DATASET_CARD_HF.md)) |
 | **`vantbhp/vn-sovereignty-eval`** | Vietnamese Sovereignty, Admin-Unit & Anti-Hallucination Benchmark | Deterministic evaluation suite for Hoàng Sa, Trường Sa, Biển Đông, 2025 34-province reform (**Thông tư 17/2025/TT-BGDĐT**), zero-CJK, and missing-RAG refusal ([Dataset Card](docs/DATASET_CARD_HF.md)) |
 | **Local SGK RAG Builder** | [`data_factory/build_sgk_rag.py`](data_factory/build_sgk_rag.py) | Researchers download official free *"Kết nối tri thức với cuộc sống"* editions locally from `https://taphuan.nxbgd.vn` into git-ignored `./data/sgk_pdfs/` to build a local SQLite FTS5 Grounded-QA index. **0% NXBGDVN text committed.** |
@@ -120,7 +120,7 @@ python -m data_factory.council_3_teachers \
   --output ./data/stage1_sft_raw.jsonl \
   --rag-db ./data/sgk_rag/sgk_kntt_2025.sqlite3
 
-# 3. Sequential 4-Stage Training with Mandatory Stage-Gate Blockers (Colab G4 96GB)
+# 3. Sequential 4-Stage Training with Mandatory Stage-Gate Blockers (AWS EC2 g7e.4xlarge · 1x NVIDIA RTX PRO 6000 Blackwell 96GB)
 python -m train.stage1_sft_colab_g4 --config configs/stage1_sft.yaml
 python -m eval.run_stage_gate --stage 1 --model-path /content/vme_checkpoints/vme-1.0-sft --report-out ./outputs/gate1.json
 
@@ -168,11 +168,13 @@ See [`NOTICE`](NOTICE) and [`docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md`](docs/LEGAL_AN
 ## Citation
 
 ```bibtex
-@misc{vantbhp2026vme1,
-  title        = {VME-1.0: Retrofitting Gemma 4 12B Unified into a System-1/System-2 Looped Multimodal Transformer for Vietnamese Education on a Single 96GB GPU},
-  author       = {vantbhp and VME-1.0 Open Research Contributors},
+@misc{le2026vme1,
+  author       = {Le, Van},
+  title        = {{VME-1.0}: Retrofitting {Gemma-4-12B} into a Looped Multimodal Transformer for Vietnamese K-12 Education with Loop-Aware 16GB Quantization and {TurboQuant} KV Caching},
   year         = {2026},
-  howpublished = {\url{https://github.com/vantbhp/VME-1.0}},
-  note         = {Hugging Face Collection: \url{https://huggingface.co/collections/vantbhp/vme-1-0}}
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.24903721},
+  url          = {https://doi.org/10.5281/zenodo.24903721},
+  note         = {ORCID: 0009-0005-3514-106X; Code: https://github.com/vantbhp/VME-1.0; HF Collection: https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14}
 }
 ```
