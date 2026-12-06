@@ -1,0 +1,71 @@
+# Stage 3 — RFT / GRPO on AWS Ohio g7e.4xlarge (1x RTX PRO 6000 Blackwell 96GB)
+# Curriculum Level 3: Olympiad (Wave 4), Chuyên / ĐGNL (Wave 5), International STEM-VI (Wave 6)
+
+stage: 3
+run_name: vme-1.0-stage3-rft-grpo-ohio
+
+model:
+  init_checkpoint: /opt/dlami/nvme/checkpoints/vme-1.0-dpo
+  num_loops: 2
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+  train_core_only: true
+  use_lora_for_ref_free_kl: true
+  lora_r: 64
+  lora_alpha: 128
+
+data:
+  train_file: data/stage3_rft_prompts.jsonl
+  eval_file: data/eval_heldout_50.jsonl
+  max_prompt_length: 1024
+  max_completion_length: 512
+  token_budget_limit: 480
+
+grpo:
+  num_generations: 4
+  temperature: 0.85
+  top_p: 0.95
+  beta: 0.02
+  clip_eps: 0.2
+  scale_rewards: true
+
+rewards:
+  correct_answer_sympy: 1.0
+  valid_json_and_clean_vi: 0.3
+  token_budget_penalty: -0.5
+  rag_hallucination_penalty: -2.0
+  sovereignty_violation_penalty: -2.0
+
+training:
+  output_dir: /opt/dlami/nvme/checkpoints/stage3_rft_grpo
+  final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.0-rft
+  num_train_epochs: 1
+  max_steps: 45
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-6
+  loop_gate_lr: 3.0e-3
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  max_grad_norm: 0.5
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  gradient_checkpointing: true
+  logging_steps: 2
+  save_steps: 25
+  save_total_limit: 1
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 2
+  min_pass2_net_gain_pct: 3.0
+
+colab_persistence:
+  sync_to_drive: false
+  sync_to_hf_private: false
+  min_free_disk_gb: 25.0
+  enable_keepalive: false
+  enable_cloudflare_tunnel: false

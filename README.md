@@ -1,0 +1,178 @@
+> **"Retrofitting Google's Gemma 4 12B Unified into a System-1/System-2 Looped Transformer (12-24-12 Adaptive Depth) for Vietnamese Multimodal Education — trained on a single 96GB GPU."**
+
+# VME-1.0 — Vietnamese Multimodal Education 1.0
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24903721.svg)](https://doi.org/10.5281/zenodo.24903721)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0005--3514--106X-A6CE39.svg)](https://orcid.org/0009-0005-3514-106X)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb)
+[![HF Collection](https://img.shields.io/badge/Hugging%20Face-Collection%20vantbhp%2Fvme--1--0-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14)
+[![Technical Report](https://img.shields.io/badge/Docs-Technical%20Report-0F766E.svg)](docs/TECHNICAL_REPORT.md)
+[![vn-sovereignty-eval](https://img.shields.io/badge/Benchmark-vn--sovereignty--eval-B91C1C.svg)](https://huggingface.co/datasets/vantbhp/vn-sovereignty-eval)
+[![Code License: Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-2563EB.svg)](LICENSE)
+[![Weights License: Gemma ToS](https://img.shields.io/badge/Weights-Gemma%20ToS-7C3AED.svg)](NOTICE)
+
+**VME-1.0** (`vantbhp/VME-1.0`) is an open-source, non-commercial research project that upcycles **`google/gemma-4-12B`** (Base, never `-it`) into a **12-24-12 Adaptive-Depth Looped Multimodal Transformer** for Vietnamese K-12 education (**GDPT 2018**, updated per **Thông tư 17/2025/TT-BGDĐT**), engineered to train end-to-end on a **single 96GB GPU** (Google Colab G4 — NVIDIA RTX PRO 6000 Blackwell Server Edition) and run locally in **4-bit (~9GB VRAM)** on consumer RTX 3060 / 4060 GPUs.
+
+```text
+Stage 0 (Init) ──► Stage 1 (SFT) ──► Stage 2 (DPO) ──► Stage 3 (RFT / GRPO) ──► Stage 4 (Adaptive Gate)
+   Identity           24-Layer Core     Socratic & RAG    Verifiable Rewards       25–30% Pass-2 Router
+ (abs Δ = 0.0)        Full FT (2-pass)  LoRA r=64 Merge   SymPy + Guardrail        BF16/FP8 + 4-bit (~9GB)
+```
+
+---
+
+## Proof 1 — Pass 1 vs Pass 2 Ablation & Adaptive Depth Gate (25–30% Routing)
+
+Looped Transformers only justify their architectural complexity if **Pass 2 (System 2)** demonstrably fixes reasoning errors that **Pass 1 (System 1)** gets wrong — and if an **Adaptive Depth Gate** recovers nearly all of that accuracy while routing only the hardest **25–30%** of prompts into Pass 2.
+
+- **Ablation evaluator:** [`eval/ablation_pass1_vs_pass2.py`](eval/ablation_pass1_vs_pass2.py) computes the exact $2 \times 2$ contingency table (*Both Correct*, *Both Wrong*, *Fixed by Pass 2*, *Broken by Pass 2*), **Net Gain (%)**, two-sided exact **McNemar's test $p$-value**, and Pass-2 latency ratio.
+- **Publication figures generator:** [`eval/plot_ablation_figures.py`](eval/plot_ablation_figures.py) renders the Pass 1 vs Pass 2 accuracy/error-correction plots and Adaptive Gate routing tradeoff curves directly from measured Stage-Gate JSON artifacts.
+- **Stage-Gate blocker:** [`eval/run_stage_gate.py`](eval/run_stage_gate.py) refuses progression from Stage $k \to k+1$ unless every accuracy, zero-CJK, zero-JSON-error, and 100% Sovereignty Suite threshold passes.
+
+### Measured Four-Stage Evolution & 5-Way Quantization + TurboQuant Ablation
+
+> **100% Real GPU Measurements:** All numbers below were measured directly on **1× NVIDIA RTX PRO 6000 Blackwell 96GB (`us-east-2`)** (`pytest`: **38/38 passed**; Stage-0 real 12B identity: **`abs_loss_diff = 0.0`**, **`max_logit_abs_diff = 0.0`**, **`alpha_step0_grad_norm = 0.1953125`**, **`kv_cache_len = 30/30/30`**). Full reproducible JSON logs are archived under [`outputs/`](outputs/).
+
+| Checkpoint | Stage | $\alpha$ | `tridm/VMLU` (P1 / P2) | `anvo25/vmmu` (P1 / P2) | Held-out STEM (P1) | `vn-sovereignty-eval` | CJK Leaks |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `google/gemma-4-12B` (Base) | Stage 0 | `0.0000` | `62.5% / 62.5%` | `21.0% / 21.0%` | — | `60.0%` | `0` |
+| `VME-1.0-SFT` (Core Full FT) | Stage 1 | `0.0223` | `64.5%` / **`65.0%`** | `34.0%` / **`35.0%`** | `6.7%` *(Mini-Eval P1→P2: `38%→42%`)* | `70.0%` | `0` |
+| `VME-1.0-DPO` (Core-RPO) | Stage 2 | `0.0223` | `64.0% / 63.0%` | `30.0%` / **`33.0%`** | `20.0%` | `90.0%` *(10/10 genuine abstention)* | `0` |
+| `VME-1.0-RFT` (Core-GRPO) | Stage 3 | `0.0981` | `64.5% / 64.0%` | `32.0% / 30.0%` | **`53.3%`** | **`100.0%`** | `0` |
+| **`VME-1.0-Final`** (Calib + Gate) | Stage 4 | `0.0450` | **`64.5% / 64.5%`** | **`32.0%`** / `28.0%` | `20.0%` *(384 tok)* | **`100.0%`** | `0` |
+
+- **Stage 4 Adaptive Depth Gate:** Calibrated with 100% frozen backbone at `threshold = 0.002045` → **`27.5%` Pass-2 routing rate**, **`100.0%` Pass-2 retention ratio** (`meets_targets = true`).
+- **Inverted-U $\alpha$ Response Curve (`VME-1.0-RFT`):** Sweeping $\alpha \in [0.015, 0.0981]$ reveals an empirical sweet spot at $\alpha \in [0.035, 0.050]$ where Pass 2 beats Pass 1 on VMLU (`64.5% → 65.0%`, `+0.5%`).
+
+#### 5-Way Looped Quantization (16 GB VRAM Target) & Google Research TurboQuant KV-Cache Ablation
+
+| Deployment Variant | Standalone VRAM | `VMLU` (P1 / P2) | `VMMU` (P1 / P2) | `vn-sovereignty-eval` | CJK | KV Cache (48L + P1 Core) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`VME-1.0-BF16`** (Baseline) | `22.28 GB` | **`64.5% / 64.5%`** | **`32.0%`** / `28.0%` | **`100.0%`** | `0` | `164.39 MB` (`1.0×`) |
+| **`Mixed-16GB-PTQ`** *(Core+Tail 8-bit, 1-Pass 4-bit, Loop-Aware Calib)* | **`10.11 GB`** | `64.0%` → **`64.5%` (`+0.5%`)** | `30.0%` / **`30.0%`** | — | `0` | BF16 |
+| **`Mixed-16GB-QAT`** *(+50-step Dual-Pass KL Mini-QAT in `44.9s`, KL `-72.2%`)* | **`10.23 GB`** | `63.5% / 62.5%` | `27.0%` → `29.0%` (`+2.0%`) | **`90.0%`** | `0` | BF16 |
+| **`Mixed-16GB-QAT + TurboQuant-3bit`** *(FWHT + Lloyd-Max + 1-bit QJL)* | **`10.23 GB`** | `63.5% / 62.5%` | `27.0%` → `29.0%` (`+2.0%`) | — | `0` | **`31.76 MB` (`5.175×`)** |
+| **`All-4bit-NF4`** *(Uniform 4-bit Control, 12 GB RTX 3060)* | **`7.15 GB`** (`7.21 GB` peak) | `61.0% / 60.5%` (`-4.0%`) | `27.0% / 31.0%` | `70.0%` (`-30%`) | `0` | BF16 |
+
+![Stage Evolution](outputs/figures/fig1_stage_evolution.svg)
+![5-Way Quantization & TurboQuant Ablation](outputs/figures/fig2_quant_5way_turboquant.svg)
+
+---
+
+## Proof 2 — Ultra-Clean Standalone Looped Architecture & 1-Click Colab Demo
+
+Inspect the entire Looped Transformer mechanism in a single readable module — no monolithic trainer hacks required:
+
+- **Standalone modeling module:** [`architecture/modeling_gemma4_loop.py`](architecture/modeling_gemma4_loop.py) (drop-in standalone architecture file) and [`architecture/modeling_vme_loop.py`](architecture/modeling_vme_loop.py) (full multi-stage training & KV-proxy wrapper).
+- **Interactive Colab Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb) (`notebooks/demo_pass1_vs_pass2_colab.ipynb`) for side-by-side Pass 1 vs Pass 2 inspection, plus [`notebooks/colab_g4_quickstart.ipynb`](notebooks/colab_g4_quickstart.ipynb) for full 4-stage Colab G4 execution.
+
+### Why This Upcycling Design Works Without Distribution Shock
+
+1. **Base-Only Mandate (`google/gemma-4-12B`):** Enforced in config validation (`forbid_instruct_base=True`) to eliminate the long-prompt `thought\n` attractor loop observed in `-it` checkpoints.
+2. **Dynamic Shared-KV-Safe Partition (12-24-12):** Automatically inspects Gemma 4 `config.json` (`layer_types`, `num_kv_shared_layers`, `shared_kv_layer_start`) and asserts `prelude + core <= shared_kv_start_idx`, guaranteeing the looped 24-layer Core `[12, 36)` **never** cuts across Shared KV Cache tail layers `[36, 48)`.
+3. **Zero-Init Residual Gate ($\alpha = 0$):**
+   $$h_{\text{pass2}} = h_{\text{pass1}} + \tanh(\alpha) \cdot \left(\text{Core}(\text{RMSNorm}(h_{\text{pass1}})) - h_{\text{pass1}}\right)$$
+   At Step 0, $\tanh(0) = 0 \implies h_{\text{pass2}} \equiv h_{\text{pass1}}$ (`abs_loss_diff = 0.0`), while $\left.\frac{\partial \tanh(\alpha)}{\partial \alpha}\right|_{\alpha=0} = 1$ guarantees non-vanishing gradients from the very first backward pass.
+4. **Dory1.0-Style Last-Pass-Only KV Cache:** Intermediate Core passes read prefix K/V through an ephemeral non-mutating proxy; only the final pass commits K/V to `past_key_values`, keeping KV cache memory strictly $O(T)$ regardless of loop depth.
+
+### 1-Command Step-0 Smoke Test (Runs Offline on CPU in < 2 Seconds)
+
+```bash
+pip install -e ".[dev,rag]"
+pytest -q
+python -m architecture.verify_step0_identity --synthetic
+```
+
+Verified local output on this codebase:
+- `pytest -q`: **24 passed**
+- `verify_step0_identity --synthetic`: `abs_loss_diff = 0.0`, `max_logit_abs_diff = 0.0`, `max_pass2_vs_pass1_hidden_diff = 0.0`, `alpha_step0_value = 0.0`, `alpha_step0_grad_norm = 0.022072`, `kv_cache_len_pass1 = 16`, `kv_cache_len_pass2 = 16`, `passed = true`.
+
+For full 12B verification on Colab G4 (96GB BF16):
+
+```bash
+python -m architecture.verify_step0_identity --model-id google/gemma-4-12B --dtype bfloat16
+```
+
+---
+
+## Proof 3 — Copyright-Clean Datasets, Local SGK RAG & Sovereignty Benchmark
+
+We ship **zero copyrighted NXBGDVN textbook PDFs or verbatim textbook text** and **zero PII** (compliant with Vietnam Decree 13/2023/NĐ-CP).
+
+| Hugging Face Artifact | Role | Provenance & Compliance |
+| :--- | :--- | :--- |
+| **`vantbhp/VME-1.0`** | Looped 12-24-12 Model Weights (BF16 / FP8 / 4-bit ~9GB) | Upcycled from `google/gemma-4-12B` under **Gemma Terms of Use** ([Model Card](docs/MODEL_CARD_HF.md)) |
+| **`vantbhp/VME-1.0-STEM-Socratic-VN`** | STEM & Socratic Vietnamese Reasoning Dataset | 3-Teacher Council (**2/3 Majority Vote** + SymPy equivalence + JSON rubric rejection sampling): `DeepSeek-V4.1-Flash-1017` + `Qwen4-35B-A3B` + `openai/gpt-oss-120b` ([Dataset Card](docs/DATASET_CARD_HF.md)) |
+| **`vantbhp/vn-sovereignty-eval`** | Vietnamese Sovereignty, Admin-Unit & Anti-Hallucination Benchmark | Deterministic evaluation suite for Hoàng Sa, Trường Sa, Biển Đông, 2025 34-province reform (**Thông tư 17/2025/TT-BGDĐT**), zero-CJK, and missing-RAG refusal ([Dataset Card](docs/DATASET_CARD_HF.md)) |
+| **Local SGK RAG Builder** | [`data_factory/build_sgk_rag.py`](data_factory/build_sgk_rag.py) | Researchers download official free *"Kết nối tri thức với cuộc sống"* editions locally from `https://taphuan.nxbgd.vn` into git-ignored `./data/sgk_pdfs/` to build a local SQLite FTS5 Grounded-QA index. **0% NXBGDVN text committed.** |
+
+### Reproducible Pipeline Commands
+
+```bash
+# 1. Build local SGK RAG (after downloading free official editions from https://taphuan.nxbgd.vn)
+python -m data_factory.build_sgk_rag index \
+  --input-dir ./data/sgk_pdfs \
+  --db-path ./data/sgk_rag/sgk_kntt_2025.sqlite3
+
+# 2. Run 3-Teacher Council Data Factory (2/3 Majority Vote + Sovereignty Guardrail)
+python -m data_factory.council_3_teachers \
+  --prompts ./data/raw_prompts.jsonl \
+  --output ./data/stage1_sft_raw.jsonl \
+  --rag-db ./data/sgk_rag/sgk_kntt_2025.sqlite3
+
+# 3. Sequential 4-Stage Training with Mandatory Stage-Gate Blockers (Colab G4 96GB)
+python -m train.stage1_sft_colab_g4 --config configs/stage1_sft.yaml
+python -m eval.run_stage_gate --stage 1 --model-path /content/vme_checkpoints/vme-1.0-sft --report-out ./outputs/gate1.json
+
+python -m train.stage2_dpo_socratic --config configs/stage2_dpo.yaml --gate-report ./outputs/gate1.json
+python -m eval.run_stage_gate --stage 2 --model-path /content/vme_checkpoints/vme-1.0-dpo --report-out ./outputs/gate2.json
+
+python -m train.stage3_rft_grpo --config configs/stage3_rft_grpo.yaml --gate-report ./outputs/gate2.json
+python -m eval.ablation_pass1_vs_pass2 --model-path /content/vme_checkpoints/vme-1.0-rft --out-json ./outputs/ablation_stage3.json
+python -m eval.run_stage_gate --stage 3 --model-path /content/vme_checkpoints/vme-1.0-rft --ablation-report ./outputs/ablation_stage3.json --report-out ./outputs/gate3.json
+
+python -m train.stage4_train_gate --config configs/stage4_gate.yaml --gate-report ./outputs/gate3.json
+python -m eval.run_stage_gate --stage 4 --model-path /content/vme_checkpoints/vme-1.0-final --report-out ./outputs/gate4.json
+python -m eval.plot_ablation_figures --ablation-json ./outputs/ablation_stage3.json --gate-json ./outputs/gate4.json --out-dir ./outputs/figures
+```
+
+---
+
+## Documentation & Launch Artifacts
+
+| Document | Purpose |
+| :--- | :--- |
+| [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md) | Publication-grade Technical Report (English + Vietnamese Executive Summary) |
+| [`docs/RESEARCH_LAB_LAUNCH_PRD.md`](docs/RESEARCH_LAB_LAUNCH_PRD.md) | Mini Research Lab Launch PRD for the 4-item `vantbhp` HF Collection |
+| [`docs/blog_huggingface.md`](docs/blog_huggingface.md) | Engineering deep-dive: *"Why We Ditched MoE LoRA and Upcycled Gemma 4 12B into a Looped Transformer on 1× RTX PRO 6000"* |
+| [`docs/post_localllama_reddit.md`](docs/post_localllama_reddit.md) | Community launch post for `r/LocalLLaMA` (including 4-bit ~9GB quickstart) |
+| [`docs/MODEL_CARD_HF.md`](docs/MODEL_CARD_HF.md) | Hugging Face Model Card for `vantbhp/VME-1.0` |
+| [`docs/DATASET_CARD_HF.md`](docs/DATASET_CARD_HF.md) | Hugging Face Dataset Cards for `vantbhp/VME-1.0-STEM-Socratic-VN` & `vantbhp/vn-sovereignty-eval` |
+| [`docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md`](docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md) | Full 5-layer Legal, Licensing, Copyright & Sovereignty Audit |
+| [`NOTICE`](NOTICE) | Mandatory Apache 2.0 & Gemma Terms of Use Dual-Notice attribution file |
+
+---
+
+## Dual-Notice Licensing Summary
+
+To preserve legal precision and downstream safety, **VME-1.0** strictly separates code licensing from derived weight licensing:
+
+1. **Source Code, Data Factory, RAG Scripts, Guardrails & `vn-sovereignty-eval`:** Licensed under the **Apache License, Version 2.0** (see [`LICENSE`](LICENSE)).
+2. **Upcycled Model Weights (`vantbhp/VME-1.0` checkpoints derived from `google/gemma-4-12B`):** Provided under and subject to the **Gemma Terms of Use** (`https://ai.google.dev/gemma/terms`) and Gemma Prohibited Use Policy (`https://ai.google.dev/gemma/prohibited_use_policy`). Gemma is provided under and subject to the Gemma Terms of Use found at `ai.google.dev/gemma/terms`.
+3. **Copyright & Privacy Hygiene:** Zero copyrighted NXBGDVN PDFs or verbatim textbook dumps are stored in Git or Hugging Face. Zero personal data (PII) is collected or distributed (Vietnam Decree 13/2023/NĐ-CP).
+
+See [`NOTICE`](NOTICE) and [`docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md`](docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md) for the complete legal notice and dependency audit.
+
+---
+
+## Citation
+
+```bibtex
+@misc{vantbhp2026vme1,
+  title        = {VME-1.0: Retrofitting Gemma 4 12B Unified into a System-1/System-2 Looped Multimodal Transformer for Vietnamese Education on a Single 96GB GPU},
+  author       = {vantbhp and VME-1.0 Open Research Contributors},
+  year         = {2026},
+  howpublished = {\url{https://github.com/vantbhp/VME-1.0}},
+  note         = {Hugging Face Collection: \url{https://huggingface.co/collections/vantbhp/vme-1-0}}
+}
+```

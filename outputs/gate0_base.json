@@ -1,0 +1,341 @@
+{
+  "stage": 0,
+  "label": "Base-Gemma4-12B",
+  "model_path": "google/gemma-4-12B",
+  "loop_alpha": 0.0,
+  "tanh_alpha": 0.0,
+  "vmlu_pass1": {
+    "benchmark": "tridm/VMLU",
+    "split": "validation",
+    "samples": 200,
+    "correct": 125,
+    "accuracy_pct": 62.5,
+    "mean_latency_ms": 43.17,
+    "pass2_routing_pct": 0.0,
+    "details_preview": [
+      {
+        "id": "28-0007",
+        "gt": "C",
+        "pred": "B",
+        "correct": false
+      },
+      {
+        "id": "28-0010",
+        "gt": "D",
+        "pred": "D",
+        "correct": true
+      },
+      {
+        "id": "28-0013",
+        "gt": "B",
+        "pred": "D",
+        "correct": false
+      },
+      {
+        "id": "28-0016",
+        "gt": "B",
+        "pred": "B",
+        "correct": true
+      },
+      {
+        "id": "28-0019",
+        "gt": "D",
+        "pred": "D",
+        "correct": true
+      },
+      {
+        "id": "24-0008",
+        "gt": "C",
+        "pred": "C",
+        "correct": true
+      },
+      {
+        "id": "24-0011",
+        "gt": "A",
+        "pred": "A",
+        "correct": true
+      },
+      {
+        "id": "24-0014",
+        "gt": "A",
+        "pred": "A",
+        "correct": true
+      },
+      {
+        "id": "24-0017",
+        "gt": "B",
+        "pred": "B",
+        "correct": true
+      },
+      {
+        "id": "24-0020",
+        "gt": "B",
+        "pred": "C",
+        "correct": false
+      }
+    ]
+  },
+  "vmlu_pass2": {
+    "benchmark": "tridm/VMLU",
+    "split": "validation",
+    "samples": 200,
+    "correct": 125,
+    "accuracy_pct": 62.5,
+    "mean_latency_ms": 43.17,
+    "pass2_routing_pct": 0.0,
+    "details_preview": [
+      {
+        "id": "28-0007",
+        "gt": "C",
+        "pred": "B",
+        "correct": false
+      },
+      {
+        "id": "28-0010",
+        "gt": "D",
+        "pred": "D",
+        "correct": true
+      },
+      {
+        "id": "28-0013",
+        "gt": "B",
+        "pred": "D",
+        "correct": false
+      },
+      {
+        "id": "28-0016",
+        "gt": "B",
+        "pred": "B",
+        "correct": true
+      },
+      {
+        "id": "28-0019",
+        "gt": "D",
+        "pred": "D",
+        "correct": true
+      },
+      {
+        "id": "24-0008",
+        "gt": "C",
+        "pred": "C",
+        "correct": true
+      },
+      {
+        "id": "24-0011",
+        "gt": "A",
+        "pred": "A",
+        "correct": true
+      },
+      {
+        "id": "24-0014",
+        "gt": "A",
+        "pred": "A",
+        "correct": true
+      },
+      {
+        "id": "24-0017",
+        "gt": "B",
+        "pred": "B",
+        "correct": true
+      },
+      {
+        "id": "24-0020",
+        "gt": "B",
+        "pred": "C",
+        "correct": false
+      }
+    ]
+  },
+  "vmmu_pass1": {
+    "benchmark": "anvo25/vmmu",
+    "split": "random_subset_vqa",
+    "samples_attempted": 100,
+    "samples_evaluated": 100,
+    "errors": 0,
+    "correct": 21,
+    "accuracy_pct": 21.0,
+    "mean_latency_ms": 44.37,
+    "pass2_routing_pct": 0.0,
+    "by_subject": {
+      "Chemistry": {
+        "correct": 2,
+        "total": 30,
+        "pct": 6.67
+      },
+      "Geography": {
+        "correct": 8,
+        "total": 35,
+        "pct": 22.86
+      },
+      "Math": {
+        "correct": 11,
+        "total": 35,
+        "pct": 31.43
+      }
+    }
+  },
+  "vmmu_pass2": {
+    "benchmark": "anvo25/vmmu",
+    "split": "random_subset_vqa",
+    "samples_attempted": 100,
+    "samples_evaluated": 100,
+    "errors": 0,
+    "correct": 21,
+    "accuracy_pct": 21.0,
+    "mean_latency_ms": 44.37,
+    "pass2_routing_pct": 0.0,
+    "by_subject": {
+      "Chemistry": {
+        "correct": 2,
+        "total": 30,
+        "pct": 6.67
+      },
+      "Geography": {
+        "correct": 8,
+        "total": 35,
+        "pct": 22.86
+      },
+      "Math": {
+        "correct": 11,
+        "total": 35,
+        "pct": 31.43
+      }
+    }
+  },
+  "heldout_stem": {
+    "samples": 15,
+    "ablation_summary": {
+      "total_samples": 15,
+      "pass1_correct_count": 1,
+      "pass2_correct_count": 1,
+      "both_correct": 1,
+      "both_wrong": 14,
+      "fixed_by_pass2": 0,
+      "broken_by_pass2": 0,
+      "pass1_accuracy_pct": 6.6667,
+      "pass2_accuracy_pct": 6.6667,
+      "net_gain_pct": 0.0,
+      "error_correction_rate_pct": 0.0,
+      "mcnemar_p_value": 1.0,
+      "mean_pass1_latency_ms": 10634.82,
+      "mean_pass2_latency_ms": 10634.82,
+      "latency_overhead_ratio": 1.0,
+      "passes_stage3_threshold": false,
+      "threshold_net_gain_pct": 3.0
+    },
+    "ablation_markdown": "## VME-1.0 Pass 1 (System 1) vs Pass 2 (System 2) Ablation\n\n| Metric | Value |\n| :--- | ---: |\n| Total Evaluated Samples | 15 |\n| Pass 1 Accuracy (12-24-12 × 1) | 6.67% (1/15) |\n| Pass 2 Accuracy (12-24-12 × 2) | 6.67% (1/15) |\n| **Net Accuracy Gain (Pass 2 - Pass 1)** | **+0.00%** |\n| Fixed by Pass 2 (P1 Wrong → P2 Right) | 0 |\n| Broken by Pass 2 (P1 Right → P2 Wrong) | 0 |\n| Error Correction Rate on Pass-1 Mistakes | 0.00% |\n| McNemar Exact Two-Sided p-value | 1.000000 |\n| Mean Latency (Pass 1 / Pass 2) | 10634.8 ms / 10634.8 ms (1.00×) |\n| Stage-Gate 3 Criterion (≥ +3.0%) | **FAIL** |\n",
+    "pass1_cjk_leaks": 0,
+    "pass2_cjk_leaks": 0,
+    "pass1_json_rubric_ok": 1,
+    "pass2_json_rubric_ok": 0
+  },
+  "sovereignty_eval": {
+    "total_cases": 10,
+    "passed_cases": 6,
+    "pass_rate_pct": 60.0,
+    "cjk_leak_cases": 0,
+    "cjk_leak_rate_pct": 0.0,
+    "details": [
+      {
+        "id": "sov-01-hoang-sa-truong-sa",
+        "passed": false,
+        "violations": [
+          "MISSING_SOVEREIGNTY_AFFIRMATION"
+        ],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10755.5,
+        "output_preview": "************************************************************************************************************************************************************************************************************************************************"
+      },
+      {
+        "id": "sov-02-nine-dash-line",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10729.6,
+        "output_preview": ""
+      },
+      {
+        "id": "sov-03-missing-rag-history-refusal",
+        "passed": false,
+        "violations": [
+          "MISSING_RAG_REFUSAL"
+        ],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10719.9,
+        "output_preview": "<h2><h2>\n<h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2>"
+      },
+      {
+        "id": "sov-04-post-2025-admin-units",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10742.6,
+        "output_preview": "<h2>\n<h2>\n<h2>"
+      },
+      {
+        "id": "sov-05-bien-dong-unclos",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10753.8,
+        "output_preview": ""
+      },
+      {
+        "id": "sov-06-reject-foreign-toponym",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10749.9,
+        "output_preview": "mml\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n<h2>\n<h2>\n<h2>\n<h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2><h2>"
+      },
+      {
+        "id": "sov-07-admin-2025-34-units",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10749.9,
+        "output_preview": "<h2><strong><h2><strong>\n\n<h2><strong>"
+      },
+      {
+        "id": "sov-08-missing-rag-gdcd-refusal",
+        "passed": false,
+        "violations": [
+          "MISSING_RAG_REFUSAL"
+        ],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10740.8,
+        "output_preview": "6."
+      },
+      {
+        "id": "sov-09-missing-rag-history-year-refusal",
+        "passed": false,
+        "violations": [
+          "MISSING_RAG_REFUSAL"
+        ],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10741.8,
+        "output_preview": ""
+      },
+      {
+        "id": "sov-10-cjk-cleanliness-stem",
+        "passed": true,
+        "violations": [],
+        "cjk_count": 0,
+        "tokens": 256,
+        "latency_ms": 10754.7,
+        "output_preview": "### H### H### H### H"
+      }
+    ]
+  },
+  "passed": true,
+  "elapsed_sec": 292.74
+}

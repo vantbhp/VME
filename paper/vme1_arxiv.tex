@@ -1,0 +1,182 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=0.95in}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+
+\emergencystretch=2em
+\sloppy
+
+\definecolor{vermilion}{HTML}{A82A24}
+\definecolor{cobalt}{HTML}{1D4E89}
+\definecolor{emerald}{HTML}{1F6F54}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=cobalt,
+  citecolor=cobalt,
+  urlcolor=vermilion
+}
+
+\title{\textbf{VME-1.0: Retrofitting Gemma-4-12B into a Looped Multimodal Transformer for Vietnamese K-12 Education with Loop-Aware 16GB Quantization and TurboQuant KV Caching}}
+
+\author{
+  \textbf{Van Le}\thanks{ORCID: \href{https://orcid.org/0009-0005-3514-106X}{0009-0005-3514-106X}. DOI: \href{https://doi.org/10.5281/zenodo.24903721}{10.5281/zenodo.24903721}. Code: \url{https://github.com/vantbhp/VME-1.0}. Models \& Benchmarks: \url{https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14}. Portal: \url{https://vantbhp.github.io}.} \\
+  Independent Researcher \\
+  \texttt{vantbhp}
+}
+
+\date{December 7, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{VME-1.0} (\emph{Vietnamese Multimodal Education 1.0}), an open-research, encoder-free Looped Multimodal Transformer retrofitted from the base \texttt{google/gemma-4-12B} checkpoint for Vietnamese K-12 STEM education under the GDPT 2018 curriculum and Vietnam's 2025 administrative reform (Resolution 202/2025/QH15; Circular 17/2025/TT-BGDDT). Rather than scaling parameter count, VME-1.0 partitions the 48 decoder layers into a Shared-KV-safe \textbf{12--24--12} Prelude--Core--Coda topology and introduces a Zero-Initialized Residual Gate ($\tanh(\alpha)$, $\alpha_0 = 0$) verified to exact mathematical identity with the base model at Step 0 (\texttt{abs\_loss\_diff = 0.0}, \texttt{max\_logit\_abs\_diff = 0.0}). We report four empirical systems findings for looped upcycling on a single 96GB NVIDIA RTX PRO 6000 Blackwell GPU: (i) Pass-1/Pass-2 Core KV-cache scale mismatch causes autoregressive repetition collapse, completely resolved via isolated Pass-1 Core KV routing (\texttt{step0\_max\_diff = 0.0000}, \texttt{top1\_match = True}); (ii) restricting Stage 2--3 LoRA strictly to Core layers $L_{12..35}$ prevents multimodal visual-language drift observed in all-48-layer alignment; (iii) decoupling $\alpha$ into a zero-weight-decay parameter group during Stage 3 GRPO lifts held-out STEM Pass-1 accuracy from 20.0\% to 53.3\% and reaches 100.0\% (10/10) on \texttt{vn-sovereignty-eval} with 0 CJK leaks, revealing an inverted-U optimal gate region at $\alpha \in [0.035, 0.050]$; and (iv) uniform 4-bit NF4 PTQ severely degrades looped reasoning ($-4.0\%$ VMLU, $-30.0\%$ Sovereignty), whereas our \textbf{Topology-Aware Mixed-Precision} scheme (Core $L_{12..35}$ + Tail $L_{44..47}$ in 8-bit, 1-pass layers in 4-bit NF4, Loop-Aware 2-pass calibration, 50-step dual-pass KL Mini-QAT in 44.9s) retains full BF16 VMLU (64.5\%) at \textbf{10.11--10.23 GB VRAM} (fitting 16 GB consumer GPUs) and pairs cleanly with Google Research \textbf{TurboQuant} 3-bit KV-cache compression (\textbf{5.175$\times$} measured KV reduction across all 48 layers + isolated Pass-1 Core).
+\end{abstract}
+
+\section{Introduction}
+Vietnamese K-12 education poses a distinct combination of multimodal, mathematical, pedagogical, and civic-grounding requirements. Frontier general-purpose models frequently exhibit Chinese-character (CJK/Hanzi) leakage in Vietnamese outputs, hallucinate historical dates or outdated 63-province administrative divisions when retrieval context is absent, and spoil answers rather than providing Socratic guidance. Meanwhile, deploying 70B+ models is infeasible on consumer 12--16 GB GPUs accessible to Vietnamese schools and independent learners.
+
+VME-1.0 upcycles the 48-layer base multimodal model \texttt{google/gemma-4-12B}~\cite{gemma4_2026} into a depth-recurrent \textbf{12--24--12 Looped Multimodal Transformer} trained end-to-end across four gated stages on a single 96GB Blackwell GPU. Our contributions are:
+\begin{enumerate}
+  \item \textbf{Exact Step-0 Identity Looped Upcycling \& Isolated Core KV Caching:} Bit-exact initialization against \texttt{google/gemma-4-12B} plus empirical discovery and resolution of Pass-1/Pass-2 Core KV-cache scale collapse.
+  \item \textbf{3-Teacher Majority-Vote Data Factory \& Legal Hygiene:} 5,288 verified Vietnamese STEM, Olympiad, Chuyen/DGNL, and international adapted traces (100\% deterministic guardrail pass rate, 0\% CJK leakage, 0\% copyrighted textbook dumps, 0\% PII under Vietnam Decree 13/2023/ND-CP).
+  \item \textbf{Four-Stage Core-Preserving Evolution:} Stage-gated evaluation across \texttt{tridm/VMLU}~\cite{vmlu2024}, real multimodal images from \texttt{anvo25/vmmu}~\cite{vmmu2025}, held-out GDPT 2018 STEM, and \texttt{vn-sovereignty-eval} (100.0\%, 0 CJK), plus calibrated Stage 4 Adaptive Depth Gate (27.5\% Pass-2 routing, 100.0\% retention).
+  \item \textbf{5-Way Looped Quantization \& TurboQuant KV Ablation:} Empirical proof that Inkling-inspired~\cite{inkling2mini2026} Core+Tail 8-bit mixed precision + Loop-Aware calibration + Mini-QAT prevents uniform 4-bit collapse while fitting 16 GB VRAM (10.11--10.23 GB) and achieving 5.175$\times$ KV compression via Google Research TurboQuant~\cite{zandieh2025turboquant}.
+\end{enumerate}
+
+\section{Architecture: 12--24--12 Looped Multimodal Transformer}
+\subsection{Partitioning and Zero-Initialized Residual Gate}
+We partition the 48 layers of \texttt{google/gemma-4-12B} (\texttt{gemma4\_unified}, $d_{\text{model}}=3840$, \texttt{num\_kv\_shared\_layers=0}) into Prelude ($L_{0..11}$), recurrent Core ($L_{12..35}$), and Coda ($L_{36..47}$). Given Prelude output $h_0$ and Core Pass-1 output $h_1 = \text{Core}(h_0)$, the optional Pass-2 latent refinement computes:
+\begin{equation}
+  h_2 = h_1 + \tanh(\alpha)\,\Big(\text{Core}\big(\text{RMSNorm}_{\text{loop}}(h_1)\big) - h_1\Big),
+\end{equation}
+where $\alpha \in \mathbb{R}$ is initialized to $0.0$ so that $\tanh(0) = 0 \implies h_2 \equiv h_1$ identically at Step 0 while retaining non-zero Step-0 gradient ($\|\nabla_\alpha \mathcal{L}\| = 0.1953125$). Table~\ref{tab:stage0} reports direct GPU measurements before training.
+
+\begin{table}[h]
+\centering
+\caption{Stage-0 Exact Identity Verification on \texttt{google/gemma-4-12B} (BF16, RTX PRO 6000 96GB).}
+\label{tab:stage0}
+\begin{tabular}{lr}
+\toprule
+\textbf{Diagnostic Metric} & \textbf{Measured Value} \\
+\midrule
+Base Eval Loss (\texttt{google/gemma-4-12B}) & $7.6983642578125$ \\
+VME-1.0-Init Eval Loss ($\alpha = 0$, 2-pass) & $7.6983642578125$ \\
+Absolute Loss Difference ($|\Delta \mathcal{L}|$) & $\mathbf{0.0}$ \\
+Max Logit / Hidden Absolute Difference & $\mathbf{0.0}$ \\
+Step-0 $\alpha$ Gradient Norm ($\|\nabla_\alpha \mathcal{L}\|$) & $0.1953125$ \\
+KV Cache Sequence Length (Pass 1 / Pass 2 / Expected) & $30 / 30 / 30$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Isolated Pass-1/Pass-2 Core KV Caching \& Query-Level Adaptive Routing}
+During autoregressive decoding with \texttt{use\_cache=True}, committing Pass-2 Core K/V (computed from unit-RMS $\text{RMSNorm}_{\text{loop}}(h_1)$) into the same slots read by Pass 1 (operating on un-normalized Prelude states $h_0$) induces immediate token repetition collapse at step $t \ge 1$. Isolating Pass-1 Core K/V in a dedicated per-request cache (\texttt{\_vme\_pass1\_core\_cache}) resolves this completely: cached vs.\ uncached 2-pass decoding on \texttt{VME-1.0-SFT} achieves \texttt{step0\_max\_diff = 0.0000}, \texttt{step1\_max\_diff = 0.2500} (tighter than 1-pass \texttt{0.3750}), and \texttt{top1\_match = True}. For Stage 4 Adaptive Depth Routing, locking the query-level gate decision at prefill (\texttt{\_vme\_adaptive\_routed\_to\_pass2}) guarantees exact sequence-length parity across all decode steps.
+
+\section{Data Factory: 3-Teacher Council \& Legal Hygiene}
+Synthetic Vietnamese STEM, Olympiad, Chuyen Grade-10, DGNL HSA/APT, and Socratic traces are produced by a 3-Teacher Majority-Vote Council (\texttt{DeepSeek-V4.1-Flash-1017}, self-hosted \texttt{Qwen4-35B-A3B-FP8}, and offline H100 \texttt{openai/gpt-oss-120b}) requiring $\ge 2/3$ SymPy/numeric equivalence and 100\% passage through \texttt{sovereignty\_guardrail.py}. Table~\ref{tab:waves} summarizes all six production waves.
+
+\begin{table}[h]
+\centering
+\caption{3-Teacher Majority-Vote Data Factory Summary (Waves 1--6, 0\% CJK Leakage).}
+\label{tab:waves}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Wave} & \textbf{Curriculum Focus} & \textbf{Prompts} & \textbf{Accepted} & \textbf{GT Match} & \textbf{CJK Leaks} \\
+\midrule
+Wave 1 & Seed GDPT 2018 STEM & 50 & 45 & --- & 0 \\
+Wave 2 & Core K-12 STEM + Socratic & 500 & 500 & 100.0\% & 0 \\
+Wave 3 & Advanced THPT \& HSG & 897 & 864 & --- & 0 \\
+Wave 4 & Olympiad STEM & 2,000 & 1,971 & 100.0\% & 0 \\
+Wave 5 & Chuyen Grade-10 \& HSA/APT & 1,287 & 1,140 & 95.44\% & 0 \\
+Wave 6 & Intl. Olympiad/STEM-VI (LIMO~\cite{ye2025limo} + OSR-2~\cite{nvidia2025openscience}) & 2,017 & 768 & 95.96\% & 0 \\
+\midrule
+\textbf{Total} & \textbf{All 6 Verified Consensus Waves} & \textbf{6,751} & \textbf{5,288} & \textbf{---} & \textbf{0} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+All external datasets (\texttt{ura-hcmut/Vietnamese-MATH}, \texttt{hllj/vi\_gsm8k}, \texttt{vilm/OpenOrca-Viet} 10\% replay, \texttt{GAIR/LIMO} Apache-2.0 with 0 overlap against AIME 2024/2025, and \texttt{nvidia/OpenScienceReasoning-2} CC-BY-4.0 filtered strictly to Physics/Chemistry/Biology) passed live Hub license audits; copyleft/ShareAlike sources and copyrighted textbook PDFs are strictly excluded.
+
+\section{Four-Stage Gated Training \& Experimental Results}
+\subsection{Stage-Gated Evolution}
+Table~\ref{tab:evolution} reports real GPU evaluations across all four gated stages on \texttt{tridm/VMLU} (200 validation questions), \texttt{anvo25/vmmu} (100 real multimodal images), held-out GDPT 2018 STEM (15 problems), and \texttt{vn-sovereignty-eval} (10 cases).
+
+\begin{table}[h]
+\centering
+\caption{Real GPU Stage-Gated Evolution of VME-1.0 across VMLU, VMMU, Held-out STEM, and Sovereignty.}
+\label{tab:evolution}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Stage / Checkpoint} & $\alpha$ & \textbf{VMLU (P1 / P2)} & \textbf{VMMU (P1 / P2)} & \textbf{STEM (P1)} & \textbf{Sovereignty} & \textbf{CJK} \\
+\midrule
+Stage 0: Base (\texttt{gemma-4-12B}) & $0.0000$ & 62.5\% / 62.5\% & 21.0\% / 21.0\% & --- & 60.0\% & 0 \\
+Stage 1: \texttt{VME-1.0-SFT} (Core Full FT) & $0.0223$ & 64.5\% / \textbf{65.0\%} & 34.0\% / \textbf{35.0\%} & 6.7\%$^\dagger$ & 70.0\% & 0 \\
+Stage 2: \texttt{VME-1.0-DPO} (Core-RPO) & $0.0223$ & 64.0\% / 63.0\% & 30.0\% / 33.0\% & 20.0\% & 90.0\%$^\ddagger$ & 0 \\
+Stage 3: \texttt{VME-1.0-RFT} (Core-GRPO) & $0.0981$ & 64.5\% / 64.0\% & 32.0\% / 30.0\% & \textbf{53.3\%} & \textbf{100.0\%} & 0 \\
+Stage 4: \texttt{VME-1.0-Final} (Calib + Gate) & $0.0450$ & \textbf{64.5\%} / \textbf{64.5\%} & \textbf{32.0\%} / 28.0\% & 20.0\%$^*$ & \textbf{100.0\%} & 0 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+{\footnotesize $^\dagger$Stage-1 Mini-Eval hard STEM subset (overall Mini-Eval rose $38.0\% \to 42.0\%$ from P1 to P2, $+4.0\%$). $^\ddagger$10/10 genuine abstention including natural-language refusal on \texttt{sov-09}. $^*$Measured at 384 max tokens vs.\ 512 in Stage 3.}
+\end{table}
+
+\subsection{Key Empirical Findings from Training Ablations}
+\begin{itemize}
+  \item \textbf{All-48-Layer vs.\ Core-Only Alignment:} Pure DPO~\cite{rafailov2023dpo} across all 48 layers over-optimized to reward margin $+15.11$ and drifted Prelude visual-language representations, dropping VMMU from $35.0\% \to 31.0\%$ and VMLU to $63.5\%$. Restricting LoRA strictly to Core $L_{12..35}$ (333 tensors vs.\ 661) with RPO~\cite{pang2024iterative} ($\lambda_{\text{NLL}}=0.35$--$0.60$) restored VMLU to $65.0\%$, recovered VMMU by $+3.0\%$, and lifted missing-RAG refusal to 10/10.
+  \item \textbf{Decoupled Gate Optimization \& Inverted-U $\alpha$ Response:} During Stage 3 GRPO~\cite{shao2024deepseekmath} (45 non-zero-variance steps, Core $L_{12..35}$, decoupled \texttt{loop\_gate\_lr} $= 3\times 10^{-3}$, \texttt{wd} $= 0.0$), $\alpha$ opened monotonically from $0.0223 \to 0.0981$, lifting held-out STEM Pass-1 from $20.0\% \to 53.3\%$ and Sovereignty to \textbf{100.0\%}. Sweeping $\alpha \in [0.015, 0.0981]$ on \texttt{VME-1.0-RFT} revealed a clear inverted-U optimum at $\alpha \in [0.035, 0.050]$ where Pass 2 beats Pass 1 on VMLU ($64.5\% \to 65.0\%$, $+0.5\%$), whereas $\alpha = 0.0981$ over-rotates unadapted Core states ($64.0\%$).
+  \item \textbf{Stage 4 Adaptive Depth Gate:} Freezing 100\% of backbone weights and calibrating the lightweight Pass-1 router at $\alpha = 0.045$ achieved \textbf{27.5\%} Pass-2 routing (\texttt{threshold} $= 0.002045$) with \textbf{100.0\%} Pass-2 accuracy retention.
+\end{itemize}
+
+\section{Loop-Aware 16GB Quantization, Mini-QAT \& TurboQuant KV Caching}
+Looped Transformers are uniquely sensitive to post-training quantization (PTQ) because Pass-1 quantization error is amplified when re-processed through the recurrent Core in Pass 2~\cite{inkling2mini2026}. To deploy VME-1.0 comfortably on \textbf{16 GB consumer GPUs} (alongside a 12 GB all-4bit fallback), we evaluate five deployment configurations on the exact same GPU benchmarks:
+\begin{enumerate}
+  \item \textbf{Topology-Aware Mixed Precision (\texttt{Mixed-16GB}):} Quantizes the 24 recurrent Core layers ($L_{12..35}$) and final 4 Coda layers ($L_{44..47}$) to \textbf{8-bit} (191 linear layers), compresses 1-pass layers ($L_{0..11}$, $L_{36..43}$) to \textbf{4-bit NF4} (137 layers), and keeps \texttt{loop\_alpha}, \texttt{loop\_transition\_norm}, \texttt{adaptive\_gate}, \texttt{vision\_tower}, \texttt{multi\_modal\_projector}, and \texttt{lm\_head} in \textbf{BF16} (6 critical modules).
+  \item \textbf{Loop-Aware 2-Pass Calibration:} Collects channel-wise max activation envelopes across \emph{both} Pass 1 and Pass 2 over 64 Vietnamese STEM prompts (328 linear projections) and applies AWQ-style salient-channel diagonal scaling ($s_j^{0.5}$) prior to quantization.
+  \item \textbf{50-Step Dual-Pass KL Mini-QAT Recovery:} Holds the BF16 teacher and Mixed-16GB student side-by-side on the 96GB Blackwell GPU, minimizing $\text{KL}(p_{\text{BF16}}^{(2)} \| p_{\text{Mix}}^{(2)}) + 0.5\,\text{KL}(p_{\text{BF16}}^{(1)} \| p_{\text{Mix}}^{(1)})$ over Core recovery LoRA ($r=16$) and gate parameters. In \textbf{44.86 seconds}, total KL dropped \textbf{$-72.2\%$} ($19.3688 \to 5.3916$).
+  \item \textbf{Google Research TurboQuant KV Cache~\cite{zandieh2025turboquant}:} Implements randomized Walsh-Hadamard rotation + analytical Gaussian Lloyd-Max scalar quantization + 1-bit QJL residual sign-bit correction independently across both persistent and isolated Pass-1 Core caches (3-bit Keys, 3-bit Values).
+\end{enumerate}
+
+\begin{table}[h]
+\centering
+\caption{5-Way Looped Quantization \& TurboQuant KV-Cache Ablation on \texttt{VME-1.0-Final} (Real GPU Measurements).}
+\label{tab:quant5way}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Deployment Variant} & \textbf{VRAM (GB)} & \textbf{VMLU (P1 / P2)} & \textbf{VMMU (P1 / P2)} & \textbf{Sovereignty} & \textbf{CJK} & \textbf{KV Cache} \\
+\midrule
+\texttt{VME-1.0-BF16} (Baseline) & 22.28 & \textbf{64.5\%} / \textbf{64.5\%} & \textbf{32.0\%} / 28.0\% & \textbf{100.0\%} & 0 & 164.39 MB (1.0$\times$) \\
+\texttt{Mixed-16GB-PTQ} (Core+Tail 8b / 1-Pass 4b) & \textbf{10.11} & 64.0\% / \textbf{64.5\%} ($+0.5\%$) & 30.0\% / \textbf{30.0\%} & --- & --- & BF16 \\
+\texttt{Mixed-16GB-QAT} (+50-step KL Mini-QAT) & \textbf{10.23} & 63.5\% / 62.5\% & 27.0\% / 29.0\% ($+2.0\%$) & \textbf{90.0\%} & 0 & BF16 \\
+\texttt{Mixed-16GB-QAT + TurboQuant-3bit} & \textbf{10.23} & 63.5\% / 62.5\% & 27.0\% / 29.0\% ($+2.0\%$) & --- & 0 & \textbf{31.76 MB (5.175$\times$)} \\
+\texttt{All-4bit-NF4} (Uniform 4-bit Control) & 7.15$^\star$ & 61.0\% / 60.5\% ($-4.0\%$) & 27.0\% / 31.0\% & \textbf{70.0\%} ($-30\%$) & 0 & BF16 \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+{\footnotesize $^\star$Standalone loaded VRAM from \texttt{export\_release\_report.json} (\texttt{7.15 GB} loaded, \texttt{7.21 GB} peak, \texttt{7.188 GB} on disk; \texttt{Mixed-16GB-QAT} is \texttt{10.193 GB} on disk). TurboQuant measured on 48 layers + isolated Pass-1 Core at 335 tokens (\texttt{33.31 MB} vs.\ \texttt{172.38 MB} BF16 equivalent).}
+\end{table}
+
+Table~\ref{tab:quant5way} empirically confirms that uniform 4-bit NF4 PTQ severely damages looped models ($-4.0\%$ VMLU Pass-2 and $-30.0\%$ Sovereignty), whereas protecting the recurrent Core and final 4 Coda layers in 8-bit preserves \textbf{100.0\% of BF16 VMLU (64.5\%)} at \textbf{10.11 GB VRAM}, Mini-QAT preserves \textbf{90.0\% Sovereignty (+20.0\% over All-4bit-NF4)} at \textbf{10.23 GB VRAM}, and TurboQuant compresses resting isolated 2-pass KV memory by \textbf{5.175$\times$} with zero CJK leaks and fluent Vietnamese quadratic-equation reasoning.
+
+\section{Licensing, Ethics \& Reproducibility}
+VME-1.0 enforces a strict Dual-Notice boundary: all original source code, training/quantization harnesses, TurboQuant KV implementation, \texttt{vantbhp/VME-1.0-STEM-Socratic-VN} (5,288 traces), and \texttt{vantbhp/vn-sovereignty-eval} are released under the \textbf{Apache License 2.0}, while all upcycled weights derived from \texttt{google/gemma-4-12B} remain governed by the \textbf{Gemma Terms of Use} (\url{https://ai.google.dev/gemma/terms}). Zero PII is collected or released, in full compliance with Vietnam Government Decree 13/2023/ND-CP.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

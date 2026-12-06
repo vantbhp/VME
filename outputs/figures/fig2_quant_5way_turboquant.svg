@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="420" viewBox="0 0 860 420">
+<rect width="860" height="420" fill="#FAF8F4" rx="10"/>
+<text x="40" y="34" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700" fill="#1A1918">Looped Transformer 5-Way Quantization &amp; TurboQuant KV Ablation</text>
+<text x="40" y="52" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#5C5852">Topology Mixed-16GB (Core+Tail 8-bit) prevents All-4bit-NF4 collapse (-4.0% VMLU, -30% Sovereignty) · TurboQuant KV: 5.175× compression</text>
+<line x1="70" y1="331.0" x2="810" y2="331.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="335.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">0%</text>
+<line x1="70" y1="264.8" x2="810" y2="264.8" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="268.8" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">25%</text>
+<line x1="70" y1="198.5" x2="810" y2="198.5" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="202.5" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">50%</text>
+<line x1="70" y1="132.2" x2="810" y2="132.2" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="136.2" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">75%</text>
+<line x1="70" y1="66.0" x2="810" y2="66.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="70.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">100%</text>
+<rect x="98.0" y="160.1" width="42" height="170.9" fill="#1D4E89" rx="3"/>
+<text x="119.0" y="154.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1D4E89">64.5%</text>
+<rect x="148.0" y="66.0" width="42" height="265.0" fill="#1F6F54" rx="3"/>
+<text x="169.0" y="60.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1F6F54">100%</text>
+<text x="144.0" y="349" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">BF16</text>
+<text x="144.0" y="363" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">(Baseline)</text>
+<text x="144.0" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" fill="#A82A24">22.28 GB</text>
+<rect x="246.0" y="160.1" width="42" height="170.9" fill="#1D4E89" rx="3"/>
+<text x="267.0" y="154.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1D4E89">64.5%</text>
+<text x="317.0" y="321.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="9.5" fill="#7D7870">N/A</text>
+<text x="292.0" y="349" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">Mixed-16GB</text>
+<text x="292.0" y="363" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">PTQ (8b/4b)</text>
+<text x="292.0" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" fill="#A82A24">10.11 GB</text>
+<rect x="394.0" y="165.4" width="42" height="165.6" fill="#1D4E89" rx="3"/>
+<text x="415.0" y="159.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1D4E89">62.5%</text>
+<rect x="444.0" y="92.5" width="42" height="238.5" fill="#1F6F54" rx="3"/>
+<text x="465.0" y="86.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1F6F54">90%</text>
+<text x="440.0" y="349" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">Mixed-16GB</text>
+<text x="440.0" y="363" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">+Mini-QAT</text>
+<text x="440.0" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" fill="#A82A24">10.23 GB</text>
+<rect x="542.0" y="165.4" width="42" height="165.6" fill="#1D4E89" rx="3"/>
+<text x="563.0" y="159.4" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1D4E89">62.5%</text>
+<rect x="592.0" y="92.5" width="42" height="238.5" fill="#1F6F54" rx="3"/>
+<text x="613.0" y="86.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1F6F54">90%</text>
+<text x="588.0" y="349" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">Mixed-16GB</text>
+<text x="588.0" y="363" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">+TurboQuant</text>
+<text x="588.0" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" fill="#A82A24">10.23 GB</text>
+<rect x="690.0" y="170.7" width="42" height="160.3" fill="#1D4E89" rx="3"/>
+<text x="711.0" y="164.7" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#1D4E89">60.5%</text>
+<rect x="740.0" y="145.5" width="42" height="185.5" fill="#A82A24" rx="3"/>
+<text x="761.0" y="139.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="700" fill="#A82A24">70%</text>
+<text x="736.0" y="349" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">All-4bit</text>
+<text x="736.0" y="363" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="600" fill="#2A2826">NF4 (12GB)</text>
+<text x="736.0" y="379" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" fill="#A82A24">7.15 GB</text>
+<rect x="440" y="394" width="11" height="11" fill="#1D4E89" rx="2"/><text x="456" y="404" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">VMLU Pass-2 (%)</text>
+<rect x="575" y="394" width="11" height="11" fill="#1F6F54" rx="2"/><text x="591" y="404" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">Sovereignty ≥90%</text>
+<rect x="705" y="394" width="11" height="11" fill="#A82A24" rx="2"/><text x="721" y="404" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">All-4bit Drop (70%)</text>
+</svg>

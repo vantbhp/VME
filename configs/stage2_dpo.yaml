@@ -1,0 +1,77 @@
+# Stage 2 — DPO (VME-1.0-SFT -> VME-1.0-DPO)
+# Curriculum Level 2: Socratic guidance, 30-40% <think> verbosity reduction, RAG-missing refusal
+
+stage: 2
+run_name: vme-1.0-stage2-dpo
+
+model:
+  init_checkpoint: /content/vme_checkpoints/vme-1.0-sft
+  num_loops: 2
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+
+lora:
+  enabled: true
+  r: 64
+  lora_alpha: 128
+  lora_dropout: 0.05
+  bias: none
+  # Apply across all 48 layers (Prelude + Core + Coda)
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  modules_to_save:
+    - loop_transition_norm
+  merge_on_complete: true
+
+data:
+  train_file: data/stage2_dpo_pairs.jsonl
+  eval_file: data/stage2_dpo_eval.jsonl
+  expected_min_pairs: 3000
+  expected_max_pairs: 5000
+  max_prompt_length: 2048
+  max_length: 4096
+  enforce_sovereignty_guardrail: true
+
+training:
+  output_dir: /content/vme_checkpoints/stage2_dpo
+  merged_model_dir: /content/vme_checkpoints/vme-1.0-dpo
+  beta: 0.1
+  loss_type: sigmoid
+  num_train_epochs: 1
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 16
+  learning_rate: 5.0e-6
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  max_grad_norm: 0.5
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  gradient_checkpointing: true
+  logging_steps: 10
+  eval_steps: 100
+  save_steps: 200
+  save_total_limit: 1
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 1
+
+colab_persistence:
+  sync_to_drive: true
+  drive_backup_dir_env: COLAB_DRIVE_BACKUP_DIR
+  sync_to_hf_private: true
+  hf_private_repo_env: HF_PRIVATE_REPO
+  hf_subfolder: stage2_dpo
+  min_free_disk_gb: 25.0
+  enable_keepalive: true
+  enable_cloudflare_tunnel: true

@@ -1,0 +1,82 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vme-1-0"
+version = "0.1.0"
+description = "VME-1.0: Vietnamese Multimodal Education Looped Transformer (12-24-12) retrofitted from google/gemma-4-12B"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+authors = [
+    { name = "VME-1.0 Open Research Contributors" }
+]
+keywords = [
+    "vietnamese",
+    "multimodal",
+    "looped-transformer",
+    "gemma-4",
+    "education",
+    "gdpt-2018",
+    "grpo",
+    "dpo",
+    "adaptive-depth",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "torch>=2.5.0",
+    "transformers>=4.51.0",
+    "accelerate>=1.2.0",
+    "peft>=0.14.0",
+    "trl>=0.15.0",
+    "datasets>=3.2.0",
+    "huggingface_hub>=0.28.0",
+    "pyyaml>=6.0.2",
+    "pydantic>=2.10.0",
+    "httpx>=0.28.0",
+    "python-dotenv>=1.0.1",
+    "sympy>=1.13.3",
+    "numpy>=1.26.4",
+    "scipy>=1.14.0",
+    "tqdm>=4.67.0",
+    "pillow>=10.4.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "bitsandbytes>=0.45.0",
+    "liger-kernel>=0.5.2",
+    "flash-attn>=2.7.0",
+    "vllm>=0.7.0",
+]
+rag = [
+    "pypdf>=5.1.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "ruff>=0.8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["architecture*", "data_factory*", "train*", "eval*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

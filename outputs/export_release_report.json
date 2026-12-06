@@ -1,0 +1,14 @@
+{
+  "source_checkpoint": "/opt/dlami/nvme/checkpoints/release_hf/VME-1.0-Final-BF16",
+  "bf16_dir": "/opt/dlami/nvme/checkpoints/release_hf/vme-1.0-bf16",
+  "bf16_disk_gb": 22.314,
+  "bf16_loaded_vram_gb": 22.28,
+  "nf4_dir": "/opt/dlami/nvme/checkpoints/release_hf/vme-1.0-4bit-nf4",
+  "nf4_disk_gb": 7.188,
+  "nf4_loaded_vram_gb": 7.15,
+  "nf4_peak_vram_gb": 7.21,
+  "nf4_quantize_sec": 15.56,
+  "nf4_smoke_gen_ms": 5147.9,
+  "nf4_smoke_cjk_leaks": 0,
+  "nf4_smoke_preview": "<think>\nTa có phương trình bậc hai dạng ax^2 + bx + c = 0 với a = 1, b = -7, c = 12.  \nTính biệt thức Δ = b² – 4ac = (-7)² – 4·1·12 = 49 – 48 = 1.  \nVì Δ > 0 nên phương trình có hai nghiệm thực:  \nx = [7"
+}

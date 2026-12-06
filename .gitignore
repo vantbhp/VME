@@ -1,0 +1,65 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Copyrighted SGK raw files, large intermediate JSONL caches & local RAG databases
+data/sgk_raw/
+data/sgk_pdfs/
+data/sgk_rag/
+data/*.jsonl
+!data/eval_heldout_50.jsonl
+!data/vme1_stage1_mini_eval_50.jsonl
+*.sqlite
+*.sqlite3
+*.db
+
+# Paper intermediates & PDFs (allow only camera-ready Technical Report PDF)
+*.pdf
+!paper/VME-1.0_Technical_Report.pdf
+paper/*.log
+paper/*.blg
+paper/*.aux
+paper/*.tar.gz
+
+# Training checkpoints, weights & large outputs (allow verified JSON reports & SVG figures)
+checkpoints/
+outputs/*
+!outputs/gate0_base.json
+!outputs/gate1_sft.json
+!outputs/gate2_dpo.json
+!outputs/gate2_dpo_all48_ablation.json
+!outputs/gate3_rft.json
+!outputs/gate4_final.json
+!outputs/quant_ablation_5way.json
+!outputs/export_release_report.json
+!outputs/release_manifest.json
+!outputs/figures/
+outputs/figures/*
+!outputs/figures/*.svg
+wandb/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/

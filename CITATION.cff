@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+title: "VME-1.0: Retrofitting Gemma-4-12B into a Looped Multimodal Transformer for Vietnamese K-12 Education with Loop-Aware 16GB Quantization and TurboQuant KV Caching"
+message: "If you use VME-1.0 code, weights, or the vn-sovereignty-eval benchmark, please cite this work."
+type: software
+doi: "10.5281/zenodo.24903721"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24903721"
+    description: "Zenodo Technical Report & Evaluation Snapshot (v1)"
+  - type: doi
+    value: "10.5281/zenodo.24903720"
+    description: "Zenodo Concept DOI (all versions)"
+authors:
+  - family-names: "Le"
+    given-names: "Van"
+    orcid: "https://orcid.org/0009-0005-3514-106X"
+    affiliation: "Independent Researcher"
+repository-code: "https://github.com/vantbhp/VME-1.0"
+url: "https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14"
+abstract: >-
+  VME-1.0 (Vietnamese Multimodal Education 1.0) upcycles the base encoder-free
+  multimodal google/gemma-4-12B into a 12-24-12 Looped Multimodal Transformer
+  with a Zero-Initialized Residual Gate, isolated Pass-1/Pass-2 KV caching,
+  4-stage curriculum training (SFT -> DPO -> RFT/GRPO -> Frozen-Backbone
+  Adaptive Depth Gate), and deterministic Vietnamese territorial sovereignty
+  and post-2025 administrative reform guardrails (GDPT 2018, Nghị quyết
+  202/2025/QH15, Thông tư 17/2025/TT-BGDĐT).
+keywords:
+  - vietnamese-llm
+  - looped-transformer
+  - multimodal-education
+  - gemma-4
+  - socratic-tutoring
+  - adaptive-depth
+  - sovereignty-eval
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-06"

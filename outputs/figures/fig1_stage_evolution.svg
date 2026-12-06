@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="420" viewBox="0 0 860 420">
+<rect width="860" height="420" fill="#FAF8F4" rx="10"/>
+<text x="40" y="34" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="700" fill="#1A1918">VME-1.0 Four-Stage Gated Evolution (Real GPU Measurements)</text>
+<text x="40" y="52" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" fill="#5C5852">tridm/VMLU (200 val) · anvo25/vmmu (100 real images) · vn-sovereignty-eval (10 cases, 0% CJK across all stages)</text>
+<line x1="70" y1="337.0" x2="810" y2="337.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="341.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">0%</text>
+<line x1="70" y1="282.0" x2="810" y2="282.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="286.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">20%</text>
+<line x1="70" y1="227.0" x2="810" y2="227.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="231.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">40%</text>
+<line x1="70" y1="172.0" x2="810" y2="172.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="176.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">60%</text>
+<line x1="70" y1="117.0" x2="810" y2="117.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="121.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">80%</text>
+<line x1="70" y1="62.0" x2="810" y2="62.0" stroke="#E6E1D8" stroke-width="1"/>
+<text x="60" y="66.0" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" fill="#6F6A62">100%</text>
+<rect x="88.0" y="165.1" width="34" height="171.9" fill="#1D4E89" rx="3"/>
+<text x="105.0" y="159.1" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">62.5%</text>
+<rect x="127.0" y="279.2" width="34" height="57.8" fill="#1F6F54" rx="3"/>
+<text x="144.0" y="273.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">21.0%</text>
+<rect x="166.0" y="172.0" width="34" height="165.0" fill="#A82A24" rx="3"/>
+<text x="183.0" y="166.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">60.0%</text>
+<text x="144.0" y="357" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Stage 0</text>
+<text x="144.0" y="371" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Base</text>
+<rect x="236.0" y="158.2" width="34" height="178.8" fill="#1D4E89" rx="3"/>
+<text x="253.0" y="152.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">65.0%</text>
+<rect x="275.0" y="240.8" width="34" height="96.2" fill="#1F6F54" rx="3"/>
+<text x="292.0" y="234.8" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">35.0%</text>
+<rect x="314.0" y="144.5" width="34" height="192.5" fill="#A82A24" rx="3"/>
+<text x="331.0" y="138.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">70.0%</text>
+<text x="292.0" y="357" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Stage 1</text>
+<text x="292.0" y="371" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">SFT</text>
+<rect x="384.0" y="161.0" width="34" height="176.0" fill="#1D4E89" rx="3"/>
+<text x="401.0" y="155.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">64.0%</text>
+<rect x="423.0" y="246.2" width="34" height="90.8" fill="#1F6F54" rx="3"/>
+<text x="440.0" y="240.2" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">33.0%</text>
+<rect x="462.0" y="89.5" width="34" height="247.5" fill="#A82A24" rx="3"/>
+<text x="479.0" y="83.5" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">90.0%</text>
+<text x="440.0" y="357" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Stage 2</text>
+<text x="440.0" y="371" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Core-RPO</text>
+<rect x="532.0" y="159.6" width="34" height="177.4" fill="#1D4E89" rx="3"/>
+<text x="549.0" y="153.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">64.5%</text>
+<rect x="571.0" y="249.0" width="34" height="88.0" fill="#1F6F54" rx="3"/>
+<text x="588.0" y="243.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">32.0%</text>
+<rect x="610.0" y="62.0" width="34" height="275.0" fill="#A82A24" rx="3"/>
+<text x="627.0" y="56.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">100.0%</text>
+<text x="588.0" y="357" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Stage 3</text>
+<text x="588.0" y="371" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Core-GRPO</text>
+<rect x="680.0" y="159.6" width="34" height="177.4" fill="#1D4E89" rx="3"/>
+<text x="697.0" y="153.6" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">64.5%</text>
+<rect x="719.0" y="249.0" width="34" height="88.0" fill="#1F6F54" rx="3"/>
+<text x="736.0" y="243.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">32.0%</text>
+<rect x="758.0" y="62.0" width="34" height="275.0" fill="#A82A24" rx="3"/>
+<text x="775.0" y="56.0" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#1A1918">100.0%</text>
+<text x="736.0" y="357" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Stage 4</text>
+<text x="736.0" y="371" text-anchor="middle" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.5" font-weight="600" fill="#2A2826">Final+Gate</text>
+<rect x="480" y="388" width="11" height="11" fill="#1D4E89" rx="2"/>
+<text x="496" y="398" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">VMLU (Text)</text>
+<rect x="600" y="388" width="11" height="11" fill="#1F6F54" rx="2"/>
+<text x="616" y="398" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">VMMU (Images)</text>
+<rect x="720" y="388" width="11" height="11" fill="#A82A24" rx="2"/>
+<text x="736" y="398" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11" fill="#3B3834">vn-sovereignty-eval</text>
+</svg>

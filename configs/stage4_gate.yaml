@@ -1,0 +1,59 @@
+# Stage 4 — Adaptive Gate (VME-1.0-RFT -> VME-1.0-Final)
+# Freezes 100% of backbone weights; trains lightweight Pass-1 router targeting 25-30% Pass-2 activation
+
+stage: 4
+run_name: vme-1.0-stage4-adaptive-gate
+
+model:
+  init_checkpoint: /content/vme_checkpoints/vme-1.0-rft
+  freeze_entire_backbone: true
+  torch_dtype: bfloat16
+  gate_hidden_ratio: 0.25
+  gate_dropout: 0.1
+  gate_pooling: last_token
+
+data:
+  oracle_trace_file: data/stage4_gate_oracle.jsonl
+  eval_trace_file: data/stage4_gate_eval.jsonl
+  # Positive label: Pass 1 incorrect AND Pass 2 correct (or hard reasoning gain)
+  target_pass2_rate_min: 0.25
+  target_pass2_rate_max: 0.30
+  min_pass2_retention_ratio: 0.98
+
+training:
+  output_dir: /content/vme_checkpoints/stage4_gate
+  final_model_dir: /content/vme_checkpoints/vme-1.0-final
+  epochs: 8
+  batch_size: 32
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-2
+  # Sparsity penalty steering average Pass-2 routing probability toward 27.5%
+  target_routing_prob: 0.275
+  sparsity_lambda: 0.35
+  pos_weight: 2.5
+  save_steps: 200
+  save_total_limit: 1
+  resume_from_checkpoint: true
+  seed: 42
+
+export:
+  export_bf16: true
+  export_fp8: true
+  export_4bit_nf4: true
+  target_4bit_vram_gb: 9.0
+  release_dir: /content/vme_checkpoints/release_hf
+  license: apache-2.0
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 3
+
+colab_persistence:
+  sync_to_drive: true
+  drive_backup_dir_env: COLAB_DRIVE_BACKUP_DIR
+  sync_to_hf_private: true
+  hf_private_repo_env: HF_PRIVATE_REPO
+  hf_subfolder: stage4_final
+  min_free_disk_gb: 25.0
+  enable_keepalive: true
+  enable_cloudflare_tunnel: true

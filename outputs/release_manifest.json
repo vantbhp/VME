@@ -1,0 +1,20 @@
+{
+  "model_name": "VME-1.0-Final",
+  "license": "gemma",
+  "base_model": "google/gemma-4-12B",
+  "architecture": "VME1LoopForConditionalGeneration (12-24-12)",
+  "adaptive_gate_calibration": {
+    "threshold": 0.002045,
+    "pass2_routing_rate": 0.275,
+    "pass1_accuracy": 0.635,
+    "pass2_accuracy": 0.635,
+    "adaptive_accuracy": 0.635,
+    "pass2_retention_ratio": 1.0,
+    "meets_targets": true
+  },
+  "artifacts": {
+    "bf16_checkpoint": "/opt/dlami/nvme/checkpoints/release_hf/VME-1.0-Final-BF16",
+    "quant_4bit_config": "/opt/dlami/nvme/checkpoints/release_hf/VME-1.0-Final-4bit-NF4/quantization_config.json",
+    "fp8_enabled": true
+  }
+}

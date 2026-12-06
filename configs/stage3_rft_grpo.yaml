@@ -1,0 +1,69 @@
+# Stage 3 — RFT / GRPO (VME-1.0-DPO -> VME-1.0-RFT)
+# Curriculum Level 3: THPT True/False & Short Answer, Olympiad (HSG), Hard VMMU, Handwritten error diagnosis
+
+stage: 3
+run_name: vme-1.0-stage3-rft-grpo
+
+model:
+  init_checkpoint: /content/vme_checkpoints/vme-1.0-dpo
+  num_loops: 2
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+  train_core_only: true
+
+data:
+  train_file: data/stage3_rft_prompts.jsonl
+  eval_file: data/stage3_rft_eval.jsonl
+  max_prompt_length: 2048
+  max_completion_length: 1536
+  token_budget_limit: 1280
+
+grpo:
+  num_generations: 6          # 4-8 rollouts per prompt in 2-pass mode
+  temperature: 0.8
+  top_p: 0.95
+  beta: 0.04                  # KL penalty against VME-1.0-DPO reference policy
+  clip_eps: 0.2
+  scale_rewards: true
+
+rewards:
+  correct_answer_sympy: 1.0
+  valid_json_and_clean_vi: 0.3
+  token_budget_penalty: -0.5
+  rag_hallucination_penalty: -2.0
+  sovereignty_violation_penalty: -2.0
+
+training:
+  output_dir: /content/vme_checkpoints/stage3_rft_grpo
+  final_model_dir: /content/vme_checkpoints/vme-1.0-rft
+  num_train_epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
+  learning_rate: 2.0e-6
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  max_grad_norm: 0.5
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  gradient_checkpointing: true
+  logging_steps: 5
+  save_steps: 200
+  save_total_limit: 1
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 2
+  min_pass2_net_gain_pct: 3.0
+
+colab_persistence:
+  sync_to_drive: true
+  drive_backup_dir_env: COLAB_DRIVE_BACKUP_DIR
+  sync_to_hf_private: true
+  hf_private_repo_env: HF_PRIVATE_REPO
+  hf_subfolder: stage3_rft_grpo
+  min_free_disk_gb: 25.0
+  enable_keepalive: true
+  enable_cloudflare_tunnel: true

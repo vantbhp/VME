@@ -1,0 +1,112 @@
+VME-1.0 (Vietnamese Multimodal Education 1.0)
+Copyright 2026 vantbhp and VME-1.0 Open Research Contributors
+
+================================================================================
+1. DUAL-LICENSING SEPARATION (CODE vs. MODEL WEIGHTS)
+================================================================================
+
+This project strictly separates the license governing original source code and
+evaluation tools from the license governing derivative neural network weights:
+
+(A) SOURCE CODE, SCRIPTS, CONFIGS & EVALUATION BENCHMARKS — APACHE LICENSE 2.0
+    All original source code in this repository — including:
+      - architecture/ (Looped Transformer wrappers & Step-0 identity verifiers)
+      - data_factory/ (3-Teacher Council orchestration, local SGK RAG builder,
+        and deterministic Sovereignty & Anti-Hallucination Guardrail)
+      - train/ (4-stage SFT, DPO, GRPO/RFT, and Adaptive Gate trainers)
+      - eval/ (Stage-Gate evaluator, Pass 1 vs Pass 2 ablation & figure scripts)
+      - configs/, notebooks/, tests/, docs/
+      - vantbhp/vn-sovereignty-eval benchmark prompts and deterministic scorers
+    are licensed under the Apache License, Version 2.0 (see LICENSE).
+
+(B) MODEL WEIGHTS — GEMMA TERMS OF USE
+    All upcycled model checkpoints released under `vantbhp/VME-1.0` (including
+    VME-1.0-Init, VME-1.0-SFT, VME-1.0-DPO, VME-1.0-RFT, and VME-1.0-Final in
+    BF16, FP8, and 4-bit NF4 formats) are Model Derivatives of Google's
+    `google/gemma-4-12B`.
+
+    REQUIRED GEMMA ATTRIBUTION & MODIFICATION NOTICE:
+    "Gemma is provided under and subject to the Gemma Terms of Use found at
+    ai.google.dev/gemma/terms."
+
+    Notice of Modification:
+    The `vantbhp/VME-1.0` checkpoints modify `google/gemma-4-12B` by:
+      1. Partitioning the 48 decoder layers into a Shared-KV-safe 12-24-12
+         Looped Transformer layout (Prelude 12 -> Core 24 [up to 2 passes] ->
+         Coda 12);
+      2. Inserting a Zero-Initialized Residual Gate (`loop_alpha`,
+         `loop_transition_norm`) and Last-Pass-Only KV-Cache routing;
+      3. Fine-tuning via a 4-stage Vietnamese multimodal education curriculum
+         (SFT -> DPO -> GRPO/RFT -> frozen-backbone Adaptive Depth Gate).
+
+    Any use, reproduction, or redistribution of `vantbhp/VME-1.0` model weights
+    must comply with the Gemma Terms of Use (https://ai.google.dev/gemma/terms)
+    and the Gemma Prohibited Use Policy
+    (https://ai.google.dev/gemma/prohibited_use_policy), and must retain this
+    NOTICE file.
+
+================================================================================
+2. SYNTHETIC & THIRD-PARTY OPEN DATASET PROVENANCE (NON-COMMERCIAL RESEARCH)
+================================================================================
+
+The `vantbhp/VME-1.0-STEM-Socratic-VN` dataset contains synthetic Vietnamese
+STEM and Socratic reasoning traces produced for non-commercial open education
+research using a 3-Teacher majority-vote council:
+  - DeepSeek-V4.1-Flash-1017 (via Microsoft Foundry API)
+  - Qwen4-35B-A3B (self-hosted via vLLM)
+  - openai/gpt-oss-120b (Apache 2.0, self-hosted via vLLM on 1x H100 NVL)
+
+Downstream users are responsible for verifying compatibility with upstream
+teacher model terms before any commercial use.
+
+Third-Party Permissive Open STEM Training Sources (Verified via HF Hub API):
+  - `ura-hcmut/Vietnamese-MATH` (MIT License, train splits only)
+  - `hllj/vi_gsm8k` (MIT License, train split only)
+  - `vilm/OpenOrca-Viet` (Apache License 2.0; filtered for 10% replay, ungrounded
+    Vietnamese History/Geography/GDCD strictly excluded)
+  - `5CD-AI/Vietnamese-395k-meta-math-MetaMathQA-gg-translated` (MIT License,
+    deduplicated)
+  - `GAIR/LIMO` (Apache License 2.0 — Ye et al., 2025, "LIMO: Less is More for
+    Reasoning", arXiv:2502.03387; de-contaminated against AIME 2024/2025)
+  - `nvidia/OpenScienceReasoning-2` (Creative Commons Attribution 4.0
+    International — CC-BY-4.0, Copyright NVIDIA Corporation; strictly filtered
+    to Physics, Chemistry, and Biology STEM items only, excluding law,
+    humanities, economics, and clinical medicine)
+  - Optional future STEM expansion candidates audited as permissive:
+    `nvidia/OpenMathReasoning` (CC-BY-4.0, NVIDIA Corporation),
+    `open-r1/OpenR1-Math-220k` (Apache-2.0), `open-thoughts/OpenThoughts-114k`
+    and `open-thoughts/OpenThoughts3-1.2M` (Apache-2.0).
+
+Strictly Excluded Datasets (Never Used in Training):
+  - `HuggingFaceM4/ChartQA` (GPL-3.0 copyleft — rejected)
+  - `derek-thomas/ScienceQA` (CC-BY-SA-4.0 ShareAlike — kept out of non-SA
+    training merges to avoid ShareAlike license contagion)
+  - `hllj/vi_math_problem_crawl` (scraped textbook solutions — rejected)
+  - All benchmark/eval-only datasets (`anvo25/vmmu`, `tridm/VMLU`,
+    `Maxwell-Jia/AIME_2024`, `math-ai/aime25`, `Hothan/OlympiadBench`,
+    `MMMU/MMMU`, `Idavidrein/gpqa`, `TIGER-Lab/TheoremQA`,
+    `nhn309261/MathVerse-Vietnamese`).
+
+================================================================================
+3. COPYRIGHT HYGIENE (NXBGDVN) & PRIVACY (DECREE 13/2023/ND-CP)
+================================================================================
+
+- Zero copyrighted textbook PDFs or verbatim textbook extracts from Vietnam
+  Education Publishing House (NXBGDVN / "Kết nối tri thức với cuộc sống") are
+  included in this repository, Git history, or Hugging Face datasets.
+  `data_factory/build_sgk_rag.py` provides metadata schemas and local-only
+  indexing utilities for researchers who obtain official free editions directly
+  from https://taphuan.nxbgd.vn.
+- Zero Personal Data / Personally Identifiable Information (PII) of students,
+  teachers, or citizens is stored or redistributed in this repository or its
+  associated Hugging Face datasets, in compliance with Vietnam Government
+  Decree 13/2023/NĐ-CP on Personal Data Protection.
+
+================================================================================
+4. THIRD-PARTY OPEN-SOURCE DEPENDENCIES
+================================================================================
+
+This project depends on permissively licensed open-source Python packages
+(Apache-2.0, BSD-2-Clause, BSD-3-Clause, MIT, HPND/MIT-CMU) declared in
+`pyproject.toml`. No GPL or AGPL dependencies are included. See
+`docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md` for the full package-by-package audit.

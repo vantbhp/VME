@@ -1,0 +1,129 @@
+{
+  "checkpoint": "/opt/dlami/nvme/checkpoints/release_hf/VME-1.0-Final-BF16",
+  "mixed_layer_counts": {
+    "bf16": 6,
+    "int8": 191,
+    "nf4": 137
+  },
+  "nf4_layer_counts": {
+    "bf16": 6,
+    "int8": 0,
+    "nf4": 328
+  },
+  "mini_qat_summary": {
+    "steps": 50,
+    "core_lora_layers": 164,
+    "alpha_before_qat": 0.045,
+    "alpha_after_qat": 0.043829,
+    "initial_kl": 19.3688,
+    "final_kl": 5.3916,
+    "elapsed_sec": 44.86
+  },
+  "turboquant_kv_benchmark": {
+    "key_bits": 3,
+    "value_bits": 3,
+    "prompt_tokens": 207,
+    "bf16_gen_tokens": 128,
+    "turboquant_gen_tokens": 128,
+    "bf16_latency_ms": 29378.9,
+    "turboquant_latency_ms": 61096.6,
+    "token_agreement_pct": 18.75,
+    "turboquant_cjk_leaks": 0,
+    "kv_memory_stats": {
+      "active_layers": 48,
+      "key_bits": 3,
+      "value_bits": 3,
+      "compressed_bytes": 33306480,
+      "compressed_mb": 31.764,
+      "bf16_equivalent_bytes": 172376064,
+      "bf16_equivalent_mb": 164.391,
+      "compression_ratio": 5.175
+    },
+    "bf16_preview": "<think>\nTa có phương trình bậc hai \\(x^2 - 7x + 12 = 0\\). Tính biệt thức \\(\\Delta = b^2 - 4ac = (-7)^2 - 4\\cdot1\\cdot12 = 49 - 48 = 1\\). Vì \\(\\Delta > 0\\) nên có hai nghiệm thực phân biệt:\n\\[\nx_{1,2} ",
+    "turboquant_preview": "<think>\nTa có phương trình bậc hai: x^2 - 7x + 12 = 0. Tính delta: Δ = b^2 - 4ac = (-7)^2 - 4·1·12 = 49 - 48 = 1.  \nVì Δ > 0 nên có hai nghiệm thực phân biệt:  \nx₁ = (7 + √Δ)/(2·1) = (7 + 1)/2 = 4,  \n"
+  },
+  "mixed_artifact": {
+    "artifact_dir": "/opt/dlami/nvme/checkpoints/release_hf/vme-1.0-mixed-16gb-qat",
+    "disk_gb": 10.193
+  },
+  "ablation_table": [
+    {
+      "label": "VME-1.0-BF16",
+      "vram_allocated_gb": 22.28,
+      "loop_alpha": 0.045,
+      "vmlu_p1_pct": 64.5,
+      "vmlu_p2_pct": 64.5,
+      "vmlu_p2_gain": 0.0,
+      "vmlu_p1_ms": 40.81,
+      "vmlu_p2_ms": 57.79,
+      "vmmu_p1_pct": 32.0,
+      "vmmu_p2_pct": 28.0,
+      "vmmu_p2_gain": -4.0,
+      "sovereignty_pass_pct": 100.0,
+      "sovereignty_cjk_leaks": 0
+    },
+    {
+      "label": "VME-1.0-Mixed-16GB-PTQ",
+      "vram_allocated_gb": 32.39,
+      "loop_alpha": 0.045,
+      "vmlu_p1_pct": 64.0,
+      "vmlu_p2_pct": 64.5,
+      "vmlu_p2_gain": 0.5,
+      "vmlu_p1_ms": 143.04,
+      "vmlu_p2_ms": 260.42,
+      "vmmu_p1_pct": 30.0,
+      "vmmu_p2_pct": 30.0,
+      "vmmu_p2_gain": 0.0,
+      "sovereignty_pass_pct": null,
+      "sovereignty_cjk_leaks": null,
+      "standalone_vram_gb": 10.11
+    },
+    {
+      "label": "VME-1.0-Mixed-16GB-QAT",
+      "vram_allocated_gb": 10.23,
+      "loop_alpha": 0.043829,
+      "vmlu_p1_pct": 63.5,
+      "vmlu_p2_pct": 62.5,
+      "vmlu_p2_gain": -1.0,
+      "vmlu_p1_ms": 158.47,
+      "vmlu_p2_ms": 288.15,
+      "vmmu_p1_pct": 27.0,
+      "vmmu_p2_pct": 29.0,
+      "vmmu_p2_gain": 2.0,
+      "sovereignty_pass_pct": 90.0,
+      "sovereignty_cjk_leaks": 0
+    },
+    {
+      "label": "VME-1.0-Mixed-16GB-QAT+TurboQuant-3bit",
+      "vram_allocated_gb": 10.23,
+      "loop_alpha": 0.043829,
+      "vmlu_p1_pct": 63.5,
+      "vmlu_p2_pct": 62.5,
+      "vmlu_p2_gain": -1.0,
+      "vmmu_p1_pct": 27.0,
+      "vmmu_p2_pct": 29.0,
+      "vmmu_p2_gain": 2.0,
+      "kv_compression_ratio": 5.175,
+      "kv_compressed_mb": 31.764,
+      "kv_bf16_equivalent_mb": 164.391,
+      "token_agreement_vs_bf16_kv_pct": 18.75,
+      "sovereignty_cjk_leaks": 0
+    },
+    {
+      "label": "VME-1.0-All-4bit-NF4",
+      "vram_allocated_gb": 17.39,
+      "loop_alpha": 0.045,
+      "vmlu_p1_pct": 61.0,
+      "vmlu_p2_pct": 60.5,
+      "vmlu_p2_gain": -0.5,
+      "vmlu_p1_ms": 66.26,
+      "vmlu_p2_ms": 100.02,
+      "vmmu_p1_pct": 27.0,
+      "vmmu_p2_pct": 31.0,
+      "vmmu_p2_gain": 4.0,
+      "sovereignty_pass_pct": 70.0,
+      "sovereignty_cjk_leaks": 0
+    }
+  ],
+  "total_elapsed_sec": 1002.23
+}
