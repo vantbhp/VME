@@ -2,7 +2,7 @@
 
 # VME-1.0 — Vietnamese Multimodal Education 1.0
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24903721.svg)](https://doi.org/10.5281/zenodo.24903721)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24903721-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903721)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0005--3514--106X-A6CE39.svg)](https://orcid.org/0009-0005-3514-106X)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb)
 [![HF Collection](https://img.shields.io/badge/Hugging%20Face-Collection%20vantbhp%2Fvme--1--0-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14)

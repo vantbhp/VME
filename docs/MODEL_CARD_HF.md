@@ -25,7 +25,7 @@ datasets:
 # VME-1.0 — Vietnamese Multimodal Education 1.0 (12-24-12 Looped Gemma-4-12B)
 
 - **Author:** Van Le (`vantbhp`, Independent Researcher, ORCID [`0009-0005-3514-106X`](https://orcid.org/0009-0005-3514-106X))
-- **Zenodo DOI:** [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24903721.svg)](https://doi.org/10.5281/zenodo.24903721) (`10.5281/zenodo.24903721`)
+- **Zenodo DOI:** [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24903721-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903721) (`10.5281/zenodo.24903721`)
 - **GGUF Repo (`llama.cpp` / Ollama / LM Studio):** [vantbhp/VME-1.0-GGUF](https://huggingface.co/vantbhp/VME-1.0-GGUF)
 - **Code & 16GB Loader (Apache-2.0):** [github.com/vantbhp/VME-1.0](https://github.com/vantbhp/VME-1.0)
 - **1-Click Colab T4 16GB Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/vme1_quickstart_colab_t4_16gb.ipynb)
