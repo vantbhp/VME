@@ -1107,18 +1107,53 @@ class Gemma4LoopForConditionalGeneration(PreTrainedModel):
             json.dumps(self.layout.to_dict(), indent=2), encoding="utf-8"
         )
         torch.save(self.state_dict(), out / "pytorch_model.bin")
-        torch.save(
-            {
-                "loop_alpha": self.loop_alpha.detach().cpu(),
-                "loop_transition_norm": self.loop_transition_norm.state_dict(),
-                "adaptive_gate": self.adaptive_gate.state_dict(),
-            },
-            out / "vme_loop_modules.pt",
-        )
+        loop_flat: dict[str, torch.Tensor] = {
+            "loop_alpha": self.loop_alpha.detach().cpu().contiguous(),
+        }
+        for k, v in self.loop_transition_norm.state_dict().items():
+            loop_flat[f"loop_transition_norm.{k}"] = v.detach().cpu().contiguous()
+        for k, v in self.adaptive_gate.state_dict().items():
+            loop_flat[f"adaptive_gate.{k}"] = v.detach().cpu().contiguous()
+
+        try:
+            from safetensors.torch import save_file as safetensors_save_file
+
+            safetensors_save_file(loop_flat, str(out / "vme_loop_modules.safetensors"))
+        except ImportError:
+            torch.save(
+                {
+                    "loop_alpha": self.loop_alpha.detach().cpu(),
+                    "loop_transition_norm": self.loop_transition_norm.state_dict(),
+                    "adaptive_gate": self.adaptive_gate.state_dict(),
+                },
+                out / "vme_loop_modules.pt",
+            )
         return out
 
     def load_vme_modules(self, checkpoint_dir: str | Path) -> None:
-        ckpt = Path(checkpoint_dir) / "vme_loop_modules.pt"
+        ckpt_dir = Path(checkpoint_dir)
+        st_path = ckpt_dir / "vme_loop_modules.safetensors"
+        if st_path.exists():
+            from safetensors.torch import load_file as safetensors_load_file
+
+            flat = safetensors_load_file(str(st_path), device="cpu")
+            with torch.no_grad():
+                self.loop_alpha.copy_(flat["loop_alpha"].to(self.loop_alpha.device, self.loop_alpha.dtype))
+            norm_sd = {
+                k.removeprefix("loop_transition_norm."): v
+                for k, v in flat.items()
+                if k.startswith("loop_transition_norm.")
+            }
+            gate_sd = {
+                k.removeprefix("adaptive_gate."): v
+                for k, v in flat.items()
+                if k.startswith("adaptive_gate.")
+            }
+            self.loop_transition_norm.load_state_dict(norm_sd)
+            self.adaptive_gate.load_state_dict(gate_sd)
+            return
+
+        ckpt = ckpt_dir / "vme_loop_modules.pt"
         state = torch.load(ckpt, map_location="cpu", weights_only=True)
         with torch.no_grad():
             self.loop_alpha.copy_(state["loop_alpha"].to(self.loop_alpha.device, self.loop_alpha.dtype))

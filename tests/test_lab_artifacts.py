@@ -118,7 +118,7 @@ def test_gemma4_loop_auto_avoid_shared_kv_and_auto_map_bundle(tmp_path: Path) ->
     bundle_dir = model.save_hf_auto_map_bundle(tmp_path / "hf_bundle")
     assert (bundle_dir / "modeling_gemma4_loop.py").exists()
     assert (bundle_dir / "config.json").exists()
-    assert (bundle_dir / "vme_loop_modules.pt").exists()
+    assert (bundle_dir / "vme_loop_modules.safetensors").exists() or (bundle_dir / "vme_loop_modules.pt").exists()
 
     loaded_cfg = Gemma4LoopConfig.from_json(bundle_dir / "config.json")
     assert loaded_cfg.auto_map["AutoModelForCausalLM"] == "modeling_gemma4_loop.Gemma4LoopForConditionalGeneration"
