@@ -1,0 +1,93 @@
+# VME-1.1 Phase-B Stage 3 — On-Policy Light Core-RPO (VME-1.1-Stage2-GRPO -> VME-1.1-Stage3-RPO)
+# Locked Order: SFT -> Contrastive GRPO -> On-Policy Light Core-RPO -> Adaptive Gate + Mini-QAT
+# 3,500 pairs: Anti-Injection Direct/Indirect + Sovereignty + K-12 Safety + Socratic + 25-30% Math Replay
+
+stage: 3
+pipeline_version: "1.1"
+run_name: vme-1.1-stage3-onpolicy-core-rpo
+
+model:
+  init_checkpoint: /opt/dlami/nvme/checkpoints/vme-1.1-stage2-grpo
+  num_loops: 2
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+  freeze_loop_alpha: true
+
+lora:
+  enabled: true
+  core_only: true
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  bias: none
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  modules_to_save:
+    - loop_transition_norm
+  merge_on_complete: true
+
+data:
+  train_file: data/vme11/vme11_rpo_core_pairs.jsonl
+  eval_file: data/vme11/vme11_rpo_eval.jsonl
+  dataset_size_target: 3500
+  expected_min_pairs: 3000
+  expected_max_pairs: 4000
+  use_gemma4_native: true
+  on_policy: true
+  on_policy_math_replay_ratio: 0.28
+  mix_ratios:
+    anti_injection_direct_indirect: 0.25
+    sovereignty_and_rag_refusal: 0.22
+    k12_safety_and_socratic: 0.25
+    on_policy_stage2_math_replay: 0.28
+  max_prompt_length: 1024
+  max_length: 2048
+  enforce_sovereignty_guardrail: true
+
+training:
+  output_dir: /opt/dlami/nvme/checkpoints/vme11_stage3_rpo
+  merged_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-stage3-rpo
+  final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-stage3-rpo
+  rpo_alpha: 0.75
+  nll_weight: 0.75
+  beta: 0.15
+  loss_type: sigmoid
+  num_train_epochs: 1
+  max_steps: 220
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8
+  dataloader_num_workers: 8
+  learning_rate: 1.0e-5
+  loop_gate_lr: 0.0
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  max_grad_norm: 0.5
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  gradient_checkpointing: true
+  use_reference_free_lora_disable: true
+  logging_steps: 5
+  eval_steps: 100
+  save_steps: 100
+  save_total_limit: 2
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 2
+
+colab_persistence:
+  sync_to_drive: false
+  sync_to_hf_private: false
+  min_free_disk_gb: 25.0
+  enable_keepalive: false
+  enable_cloudflare_tunnel: false

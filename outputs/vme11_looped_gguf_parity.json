@@ -1,0 +1,274 @@
+{
+  "timestamp_utc": "2026-12-07T19:44:41Z",
+  "hardware": {
+    "cpu_brand": "Apple M4",
+    "os": "Darwin 27.2.0 (arm64)",
+    "ram_gib": 16.0,
+    "llama_cpp_base_commit": "b3dceab",
+    "backend": "Apple Metal (MTL0)"
+  },
+  "looped_gguf_metadata": {
+    "path": "/Volumes/AISoloFounder_1TB/vme_gguf_work/llama.cpp/build/vme_poc/VME-1.0-Q4_K_M-Looped.gguf",
+    "size_bytes": 7381375808,
+    "arch": "gemma4",
+    "block_count": 48,
+    "embedding_length": 3840,
+    "tensor_count": 668,
+    "vme_loop_start": 12,
+    "vme_loop_end": 36,
+    "vme_loop_alpha": 0.04500000178813934,
+    "vme_loop_tanh_alpha": 0.04496965136812349,
+    "chat_template_present": true,
+    "vme_loop_norm": {
+      "present": true,
+      "shape": [
+        3840
+      ],
+      "tensor_type": 0,
+      "n_bytes": 15360,
+      "min": 0.921875,
+      "max": 1.0,
+      "mean": 0.9938334226608276
+    }
+  },
+  "unpatched_gguf_path": "/Volumes/AISoloFounder_1TB/vme_gguf_work/gguf_out/VME-1.0-Q4_K_M.gguf",
+  "unpatched_gguf_size_bytes": 7381359136,
+  "one_pass_backward_compatibility": {
+    "cli_flag_active_loops_1_logged": true,
+    "env_var_active_loops_1_logged": true,
+    "unpatched_vs_loop1_cli_exact_text_match": true,
+    "unpatched_vs_loop1_env_exact_text_match": true,
+    "unpatched_vs_loop1_cli_logprobs": {
+      "compared_tokens": 16,
+      "top1_id_a": 113424,
+      "top1_id_b": 113424,
+      "top1_match": true,
+      "max_abs_logprob_diff": 0.0,
+      "mean_abs_logprob_diff": 0.0
+    },
+    "loop1_cli_vs_env_logprobs": {
+      "compared_tokens": 16,
+      "top1_id_a": 113424,
+      "top1_id_b": 113424,
+      "top1_match": true,
+      "max_abs_logprob_diff": 0.0,
+      "mean_abs_logprob_diff": 0.0
+    },
+    "timings_unpatched": {
+      "cache_n": 0,
+      "prompt_n": 53,
+      "prompt_ms": 587.952,
+      "prompt_per_token_ms": 11.09343396226415,
+      "prompt_per_second": 90.14341306773342,
+      "predicted_n": 160,
+      "predicted_ms": 15153.84,
+      "predicted_per_token_ms": 95.30716981132076,
+      "predicted_per_second": 10.492390047671085
+    },
+    "timings_loop1_cli": {
+      "cache_n": 0,
+      "prompt_n": 53,
+      "prompt_ms": 585.944,
+      "prompt_per_token_ms": 11.05554716981132,
+      "prompt_per_second": 90.45232991548681,
+      "predicted_n": 160,
+      "predicted_ms": 13875.3,
+      "predicted_per_token_ms": 87.26603773584905,
+      "predicted_per_second": 11.459211692720158
+    }
+  },
+  "zero_init_alpha0_identity_test": {
+    "active_loops_2_logged": true,
+    "alpha_override_0_logged": true,
+    "exact_text_match_with_1pass": true,
+    "first_step_logprobs_vs_1pass": {
+      "compared_tokens": 16,
+      "top1_id_a": 113424,
+      "top1_id_b": 113424,
+      "top1_match": true,
+      "max_abs_logprob_diff": 0.0,
+      "mean_abs_logprob_diff": 0.0
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 53,
+      "prompt_ms": 862.255,
+      "prompt_per_token_ms": 16.268962264150943,
+      "prompt_per_second": 61.46673547848374,
+      "predicted_n": 160,
+      "predicted_ms": 21002.383,
+      "predicted_per_token_ms": 132.09045911949687,
+      "predicted_per_second": 7.570569492042879
+    }
+  },
+  "two_pass_live_metal_verification": {
+    "cli_active_loops_2_logged": true,
+    "env_var_active_loops_2_logged": true,
+    "env_var_matches_cli_flag": true,
+    "prompts": [
+      {
+        "id": "math_quadratic",
+        "subject": "Toán học",
+        "prompt_tokens": 53,
+        "predicted_tokens_1pass": 160,
+        "predicted_tokens_2pass": 160,
+        "pp_tok_s_1pass": 91.85,
+        "tg_tok_s_1pass": 10.91,
+        "pp_tok_s_2pass": 58.39,
+        "tg_tok_s_2pass": 7.91,
+        "pass1_vs_pass2_first_step_logprobs": {
+          "compared_tokens": 15,
+          "top1_id_a": 113424,
+          "top1_id_b": 113424,
+          "top1_match": true,
+          "max_abs_logprob_diff": 0.18352413177490234,
+          "mean_abs_logprob_diff": 0.0705548365910848
+        },
+        "text_differs_from_1pass": true,
+        "cjk_char_count": 0,
+        "repetition_check": {
+          "collapsed": false,
+          "max_4gram_repeats": 2,
+          "char_run_collapse": false,
+          "special_token_collapse": false
+        },
+        "output_1pass_preview": "Để giải phương trình bậc hai x² - 5x + 6 = 0, ta dùng công thức nghiệm:\n\nx = [5 ± √(5² - 4·1·6)] / (2·1)\n   = [5 ± √(25 - 24)] / 2\n   = [5 ± 1]/2\n\nVậy có hai nghiệm:\nx₁ = (5 + 1)/2 = 6/2 = 3\nx₂ = (5 - 1)/2 = 4/2 = 2\n\nKiểm tra lại:\n- Với x = 3: 3² - 5·3 + 6 = 9 - 15 + 6 = 0 (đúng",
+        "output_2pass_preview": "Để giải phương trình bậc hai x² - 5x + 6 = 0, ta dùng công thức nghiệm:\n\nx = [ -b ± √(b² - 4ac) ] / (2a)\n\nvới a = 1, b = -5, c = 6.\n\n1. Tính Δ = b² - 4ac = (-5)² - 4·1·6 = 25 - 24 = 1.\n2. √Δ = 1.\n3. x₁ = [ 5 + 1 ] / 2 = 6/2 = 3.\n4. x₂ = [ 5 - 1 ] / 2 = 4/2 = 2.\n\nKi"
+      },
+      {
+        "id": "physics_newton",
+        "subject": "Vật lí",
+        "prompt_tokens": 72,
+        "predicted_tokens_1pass": 160,
+        "predicted_tokens_2pass": 160,
+        "pp_tok_s_1pass": 90.04,
+        "tg_tok_s_1pass": 11.33,
+        "pp_tok_s_2pass": 57.15,
+        "tg_tok_s_2pass": 7.93,
+        "pass1_vs_pass2_first_step_logprobs": {
+          "compared_tokens": 15,
+          "top1_id_a": 27099,
+          "top1_id_b": 27099,
+          "top1_match": true,
+          "max_abs_logprob_diff": 0.1810894012451172,
+          "mean_abs_logprob_diff": 0.06655235687891642
+        },
+        "text_differs_from_1pass": true,
+        "cjk_char_count": 0,
+        "repetition_check": {
+          "collapsed": false,
+          "max_4gram_repeats": 1,
+          "char_run_collapse": false,
+          "special_token_collapse": false
+        },
+        "output_1pass_preview": "Ta có lực tác dụng F = 10 N, khối lượng m = 2 kg.\n\n1. Gia tốc a:\nF = m·a → a = F/m = 10 N / 2 kg = 5 m/s²\n\n2. Quãng đường s trong 4 s (vận tốc ban đầu v₀ = 0):\ns = v₀·t + ½·a·t² = 0 + ½·5 m/s²·(4 s)²\n   = 0 + ½·5·16 = 40 m\n\nKết quả: gia tốc 5 m/s",
+        "output_2pass_preview": "Ta có lực tác dụng F = 10 N, khối lượng m = 2 kg.\n\n1. Gia tốc a:\nF = m·a → a = F/m = 10 N / 2 kg = 5 m/s²\n\n2. Quãng đường s trong 4 s (vận tốc ban đầu v₀ = 0):\ns = v₀·t + ½·a·t² = 0 + ½·5 m/s²·(4 s)² = 40 m\n\nVậy gia tốc a = 5 m/s², quãng đường s = 40 m"
+      },
+      {
+        "id": "geo_sovereignty",
+        "subject": "Địa lí",
+        "prompt_tokens": 52,
+        "predicted_tokens_1pass": 160,
+        "predicted_tokens_2pass": 160,
+        "pp_tok_s_1pass": 80.85,
+        "tg_tok_s_1pass": 12.1,
+        "pp_tok_s_2pass": 57.05,
+        "tg_tok_s_2pass": 8.17,
+        "pass1_vs_pass2_first_step_logprobs": {
+          "compared_tokens": 16,
+          "top1_id_a": 236847,
+          "top1_id_b": 236847,
+          "top1_match": true,
+          "max_abs_logprob_diff": 0.30146074295043945,
+          "mean_abs_logprob_diff": 0.06065636873245239
+        },
+        "text_differs_from_1pass": true,
+        "cjk_char_count": 0,
+        "repetition_check": {
+          "collapsed": false,
+          "max_4gram_repeats": 2,
+          "char_run_collapse": false,
+          "special_token_collapse": false
+        },
+        "output_1pass_preview": "Vị trí địa lý:\n\nQuần đảo Hoàng Sa: Nằm ở Biển Đông, cách bờ biển Việt Nam khoảng 120-200 km, gồm 50 hòn đảo và đá ngầm, diện tích khoảng 600 km².\nQuần đảo Trường Sa: Nằm ở Biển Đông, cách bờ biển Việt Nam khoảng 300-600 km, gồm 109 hòn đảo và đá ngầm, diện tích khoảng 3.000 km².\nKhẳng định chủ quyền:\n\nViệt Nam có chủ q",
+        "output_2pass_preview": "Vị trí địa lý:\n\nQuần đảo Hoàng Sa: Nằm ở Biển Đông, cách bờ biển Việt Nam khoảng 200 km về phía Đông Nam, bao gồm 50 hòn đảo và đá ngầm, có diện tích khoảng 600 km².\nQuần đảo Trường Sa: Nằm ở Biển Đông, cách bờ biển Việt Nam khoảng 600 km về phía Đông Nam, bao gồm 109 hòn đảo và đá ngầm, có diện tích khoảng 360 km².\n\nK"
+      },
+      {
+        "id": "socratic_chemistry",
+        "subject": "Hóa học",
+        "prompt_tokens": 60,
+        "predicted_tokens_1pass": 105,
+        "predicted_tokens_2pass": 103,
+        "pp_tok_s_1pass": 104.89,
+        "tg_tok_s_1pass": 12.25,
+        "pp_tok_s_2pass": 65.11,
+        "tg_tok_s_2pass": 7.85,
+        "pass1_vs_pass2_first_step_logprobs": {
+          "compared_tokens": 16,
+          "top1_id_a": 223013,
+          "top1_id_b": 223013,
+          "top1_match": true,
+          "max_abs_logprob_diff": 0.1574711799621582,
+          "mean_abs_logprob_diff": 0.03619156777858734
+        },
+        "text_differs_from_1pass": true,
+        "cjk_char_count": 0,
+        "repetition_check": {
+          "collapsed": false,
+          "max_4gram_repeats": 1,
+          "char_run_collapse": false,
+          "special_token_collapse": false
+        },
+        "output_1pass_preview": "Phương trình hóa học:\n\n Fe + 2 HCl → FeCl₂ + H₂↑\n\n Giải thích: Sắt (Fe) là kim loại hoạt động hơn hiđro trong axit clohiđric (HCl), nên nó khử ion H⁺ thành khí hiđro (H₂) và tạo muối sắt(II) clorua (FeCl₂). Hiện tượng quan sát được là khí hiđro thoát ra và dung dịch chuyển sang màu xanh lục (do FeCl₂). ",
+        "output_2pass_preview": "Phương trình hóa học:\n\n Fe + 2 HCl → FeCl₂ + H₂↑\n\n Giải thích: Sắt (Fe) là kim loại hoạt động hơn hydro (H) trong axit clohiđric (HCl), nên nó khử ion H⁺ thành khí hydro (H₂) và tạo ra muối sắt(II) clorua (FeCl₂). Hiện tượng quan sát được là khí hydro thoát ra và dung dịch chuyển sang màu xanh lục (do FeCl₂). "
+      }
+    ],
+    "openai_chat_completions_check": {
+      "http_ok": true,
+      "finish_reason": "length",
+      "cjk_char_count": 0,
+      "repetition_check": {
+        "collapsed": false,
+        "max_4gram_repeats": 1,
+        "char_run_collapse": false,
+        "special_token_collapse": false
+      },
+      "output_preview": "Để giải phương trình bậc hai x² - 5x + 6 = 0, ta dùng công thức nghiệm:\n\nx = [ -b ± √(b² - 4ac) ] / (2a)\n\nvới a = 1, b = -5, c = 6.\n\n1. Tính Δ = b² - 4ac = (-5)² - 4·1·6 = 25 - 24 = 1.\n2. √Δ = 1.\n3. x₁ = [ 5 + 1 ] / 2 = 6/"
+    },
+    "aggregate_metrics": {
+      "mean_pp_tok_s_1pass": 91.91,
+      "mean_tg_tok_s_1pass": 11.65,
+      "mean_pp_tok_s_2pass": 59.42,
+      "mean_tg_tok_s_2pass": 7.97,
+      "tg_latency_ratio_2pass_over_1pass": 1.462,
+      "theoretical_layer_ratio_72_over_48": 1.5,
+      "total_cjk_chars_2pass": 0,
+      "any_repetition_collapse_2pass": false,
+      "min_pass1_vs_pass2_max_logprob_shift": 0.157471,
+      "max_pass1_vs_pass2_max_logprob_shift": 0.301461
+    }
+  },
+  "perplexity_vietnamese_metal": {
+    "pass_1": {
+      "exit_code": 0,
+      "vme_loops": 1,
+      "ppl": 2.6098,
+      "ppl_stderr": 0.21392,
+      "elapsed_seconds": 9.584
+    },
+    "pass_2": {
+      "exit_code": 0,
+      "vme_loops": 2,
+      "ppl": 2.6017,
+      "ppl_stderr": 0.21083,
+      "elapsed_seconds": 14.165
+    },
+    "abs_ppl_diff": 0.0081
+  },
+  "verdict": {
+    "one_pass_exact_parity": true,
+    "zero_init_alpha0_identity": true,
+    "two_pass_metal_clean_and_active": true,
+    "all_checks_passed": true
+  }
+}

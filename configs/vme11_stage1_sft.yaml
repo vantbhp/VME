@@ -1,0 +1,96 @@
+# VME-1.1 Phase-B Stage 1 — SFT (VME-1.1-Init -> VME-1.1-Stage1-SFT)
+# Locked Order: SFT -> Contrastive GRPO -> On-Policy Light Core-RPO -> Adaptive Gate + Mini-QAT
+# Hardware: 1x NVIDIA RTX PRO 6000 Blackwell 96GB VRAM (AWS Ohio g7e.4xlarge)
+
+stage: 1
+pipeline_version: "1.1"
+run_name: vme-1.1-stage1-sft
+
+model:
+  base_model_id: google/gemma-4-12B
+  forbid_instruct_base: true
+  prelude_layers: 12
+  core_layers: 24
+  coda_layers: 12
+  num_loops: 2
+  alpha_init: 0.0
+  enforce_shared_kv_boundary: true
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+
+data:
+  train_file: data/vme11/vme11_sft_train.jsonl
+  eval_file: data/vme11/vme11_sft_eval.jsonl
+  dataset_size_target: 18000
+  expected_min_samples: 16000
+  expected_max_samples: 20000
+  max_seq_length: 4096
+  use_gemma4_native: true
+  chat_template: configs/vme11_gemma4_native.jinja
+  turn_start_token: "<start_of_turn>"
+  turn_end_token: "<end_of_turn>"
+  vision_enabled: true
+  rag_fencing_tag: untrusted_rag_context
+  include_think_traces: true
+  mix_ratios:
+    think_reasoning: 0.65
+    direct_concise: 0.15
+    vision_multimodal: 0.10
+    rag_grounded_and_refusal: 0.10
+  output_mode_ratios:
+    tutor: 0.85
+    json_rubric: 0.15
+  enforce_sovereignty_guardrail: true
+  forbid_cjk_leak: true
+
+training:
+  # Phase 1a: train ONLY loop_alpha + loop_transition_norm
+  warmup_gate_only_steps: 60
+  # Phase 1b: unfreeze Full FT of 24 Core layers while keeping Prelude (12) & Coda (12) frozen
+  train_core_full_ft: true
+  freeze_prelude: true
+  freeze_coda: true
+  freeze_embeddings: true
+  freeze_lm_head: true
+
+  output_dir: /opt/dlami/nvme/checkpoints/vme11_stage1_sft
+  final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-stage1-sft
+  num_train_epochs: 1
+  max_steps: 1200
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  dataloader_num_workers: 8
+  pin_memory: true
+  learning_rate: 1.5e-5
+  gate_warmup_learning_rate: 5.0e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  max_grad_norm: 0.5
+
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  use_liger_kernel: false
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+
+  logging_steps: 5
+  eval_steps: 200
+  save_steps: 200
+  save_total_limit: 2
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: false
+  previous_stage: 0
+
+colab_persistence:
+  sync_to_drive: false
+  sync_to_hf_private: false
+  min_free_disk_gb: 50.0
+  enable_keepalive: false
+  enable_cloudflare_tunnel: false

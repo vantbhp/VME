@@ -23,9 +23,14 @@ build/
 data/sgk_raw/
 data/sgk_pdfs/
 data/sgk_rag/
+data/vme11/
+data/vme11_vision_train/
+data/vme11_legal_rag/*
+!data/vme11_legal_rag/provenance_manifest.json
 data/*.jsonl
 !data/eval_heldout_50.jsonl
 !data/vme1_stage1_mini_eval_50.jsonl
+eval/vn_stem_vision_eval/images/
 *.sqlite
 *.sqlite3
 *.db
@@ -50,6 +55,10 @@ outputs/*
 !outputs/quant_ablation_5way.json
 !outputs/export_release_report.json
 !outputs/release_manifest.json
+!outputs/vme11_rag_ablation.json
+!outputs/vme11_looped_gguf_parity.json
+!outputs/vme11_sft_guardrail_audit.json
+!outputs/vme11_rpo_guardrail_audit.json
 !outputs/figures/
 outputs/figures/*
 !outputs/figures/*.svg

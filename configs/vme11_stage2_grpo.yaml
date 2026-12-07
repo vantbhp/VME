@@ -1,0 +1,80 @@
+# VME-1.1 Phase-B Stage 2 — Contrastive Pass-2 GRPO (VME-1.1-Stage1-SFT -> VME-1.1-Stage2-GRPO)
+# Locked Order: SFT -> Contrastive GRPO -> On-Policy Light Core-RPO -> Adaptive Gate + Mini-QAT
+# 5,000 verifiable STEM/Olympiad/Sovereignty prompts with Pass-2 vs Pass-1 Contrastive Advantage
+
+stage: 2
+pipeline_version: "1.1"
+run_name: vme-1.1-stage2-contrastive-grpo
+
+model:
+  init_checkpoint: /opt/dlami/nvme/checkpoints/vme-1.1-stage1-sft
+  num_loops: 2
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+  train_core_only: true
+  use_lora_for_ref_free_kl: true
+  lora_r: 64
+  lora_alpha: 128
+
+data:
+  train_file: data/vme11/vme11_grpo_prompts.jsonl
+  eval_file: eval/ams_olympiad_eval.jsonl
+  dataset_size_target: 5000
+  use_gemma4_native: true
+  default_output_mode: tutor
+  max_prompt_length: 1024
+  max_completion_length: 2048
+  token_budget_limit: 2048
+
+grpo:
+  num_generations: 6
+  temperature: 0.85
+  top_p: 0.95
+  beta: 0.02
+  clip_eps: 0.2
+  scale_rewards: true
+  contrastive_pass2: true
+
+rewards:
+  correct_answer_sympy: 1.0
+  valid_json_and_clean_vi: 0.3
+  token_budget_penalty: -0.5
+  rag_hallucination_penalty: -2.0
+  sovereignty_violation_penalty: -2.0
+  cjk_leakage_penalty: -2.0
+  contrastive_fix_bonus: 0.5
+  contrastive_regression_penalty: -0.5
+
+training:
+  output_dir: /opt/dlami/nvme/checkpoints/vme11_stage2_grpo
+  final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-stage2-grpo
+  num_train_epochs: 1
+  max_steps: 450
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 4
+  learning_rate: 2.0e-6
+  loop_gate_lr: 2.0e-3
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  max_grad_norm: 0.5
+  optim: paged_adamw_8bit
+  bf16: true
+  tf32: true
+  gradient_checkpointing: true
+  logging_steps: 5
+  save_steps: 150
+  save_total_limit: 2
+  resume_from_checkpoint: true
+  seed: 42
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 1
+  min_pass2_net_gain_pct: 3.0
+
+colab_persistence:
+  sync_to_drive: false
+  sync_to_hf_private: false
+  min_free_disk_gb: 25.0
+  enable_keepalive: false
+  enable_cloudflare_tunnel: false

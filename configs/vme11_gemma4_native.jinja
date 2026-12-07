@@ -1,0 +1,24 @@
+{%- set ns = namespace(sys='') -%}
+{%- for message in messages -%}
+{%- if message.role == 'system' -%}
+{%- if message.content is string -%}{%- set sc = message.content -%}
+{%- else -%}{%- set sc = message.content | selectattr('type', 'equalto', 'text') | map(attribute='text') | join('\n') -%}{%- endif -%}
+{%- set ns.sys = (ns.sys + '\n' + sc) if ns.sys else sc -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set ns2 = namespace(sys_injected=false) -%}
+{%- for message in messages -%}
+{%- if message.role != 'system' -%}
+{%- set role = 'model' if message.role == 'assistant' else message.role -%}
+{%- if message.content is string -%}{%- set c = message.content -%}
+{%- else -%}{%- set c = message.content | selectattr('type', 'equalto', 'text') | map(attribute='text') | join('\n') -%}{%- endif -%}
+{%- if role == 'user' and ns.sys and not ns2.sys_injected -%}
+{%- set c = ns.sys + '\n\n' + c -%}
+{%- set ns2.sys_injected = true -%}
+{%- endif -%}
+{{- '<start_of_turn>' + role + '\n' + c + '<end_of_turn>\n' -}}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- '<start_of_turn>model\n' -}}
+{%- endif -%}

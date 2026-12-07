@@ -1,0 +1,9 @@
+{
+  "file": "data/vme11/vme11_rpo_core_pairs.jsonl",
+  "total_records": 3470,
+  "passed_records": 3470,
+  "failed_records_count": 0,
+  "pass_rate": 1.0,
+  "violation_counts": {},
+  "failed_samples_preview": []
+}

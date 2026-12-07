@@ -30,6 +30,13 @@ import torch
 import torch.nn.functional as F
 
 from architecture.modeling_vme_loop import VME1LoopForConditionalGeneration
+from architecture.prompt_format import (
+    OutputMode,
+    VME11_END_TURN,
+    apply_vme11_chat_template,
+    format_gemma4_native_prompt,
+    strip_trailing_rubric_json,
+)
 from data_factory.council_3_teachers import (
     answers_equivalent,
     build_system_prompt,
@@ -62,13 +69,81 @@ class RewardBreakdown:
     json_valid: bool
     cjk_clean: bool
     guardrail_violations: list[str]
+    contrastive_bonus: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
+def score_contrastive_pass2(
+    pass2_completion: str,
+    pass1_completion: str,
+    ground_truth: str = "",
+    *,
+    fix_bonus: float = 0.5,
+    regression_penalty: float = -0.5,
+    pass1_correct: bool | None = None,
+    pass2_correct: bool | None = None,
+) -> float:
+    """Compute Contrastive Pass-2 Advantage comparing a Pass-2 rollout against a Pass-1 baseline.
+
+    Returns:
+        +fix_bonus (+0.5) when Pass-2 fixes a wrong Pass-1 answer.
+        regression_penalty (-0.5) when Pass-2 breaks a correct Pass-1 answer.
+        0.0 when both are correct or both are wrong.
+    """
+    gt = ground_truth.strip()
+    if pass2_correct is None:
+        pass2_correct = bool(gt) and answers_equivalent(extract_final_answer(pass2_completion), gt)
+    if pass1_correct is None:
+        pass1_correct = bool(gt) and answers_equivalent(extract_final_answer(pass1_completion), gt)
+
+    if not pass1_correct and pass2_correct:
+        return float(fix_bonus)
+    if pass1_correct and not pass2_correct:
+        return float(regression_penalty)
+    return 0.0
+
+
+def build_grpo_prompt(
+    item: dict[str, Any],
+    *,
+    use_gemma4_native: bool = True,
+) -> tuple[str, OutputMode, bool]:
+    """Build formatted GRPO prompt plus resolved `(output_mode, require_json_rubric)`."""
+    prompt_text = str(item["prompt"])
+    rag_ctx = str(item.get("rag_context", "")).strip()
+    subj = str(item.get("subject", "toan"))
+    mode = str(item.get("mode", "think"))
+    raw_out_mode = str(item.get("output_mode", "tutor")).strip().lower()
+    output_mode: OutputMode = "json_rubric" if raw_out_mode == "json_rubric" else "tutor"
+    if "require_json_rubric" in item:
+        req_json = bool(item["require_json_rubric"])
+    else:
+        req_json = output_mode == "json_rubric"
+
+    if use_gemma4_native:
+        formatted = format_gemma4_native_prompt(
+            prompt_text,
+            system_prompt=item.get("system_prompt"),
+            rag_context=rag_ctx or None,
+            output_mode=output_mode,
+            add_generation_prompt=True,
+            lock_core_policy=True,
+        )
+    else:
+        sys_p = build_system_prompt(
+            subj,
+            mode=mode,
+            require_json_rubric=req_json,
+            rag_context=rag_ctx,
+        )
+        formatted = f"### Hướng dẫn:\n{sys_p}\n\n### Câu hỏi:\n{prompt_text}\n\n### Trả lời:\n"
+    return formatted, output_mode, req_json
+
+
 class VMEGRPORewardEngine:
-    """Deterministic verifiable reward scorer for Stage 3 GRPO rollouts."""
+    """Deterministic verifiable reward scorer for Stage 2/3 Contrastive GRPO rollouts."""
 
     def __init__(
         self,
@@ -77,13 +152,29 @@ class VMEGRPORewardEngine:
         valid_json_clean_vi_reward: float = 0.3,
         token_budget_penalty: float = -0.5,
         rag_hallucination_penalty: float = -2.0,
-        token_budget_limit: int = 1280,
+        token_budget_limit: int = 2048,
+        contrastive_fix_bonus: float = 0.5,
+        contrastive_regression_penalty: float = -0.5,
     ) -> None:
         self.correct_answer_reward = correct_answer_reward
         self.valid_json_clean_vi_reward = valid_json_clean_vi_reward
         self.token_budget_penalty = token_budget_penalty
         self.rag_hallucination_penalty = rag_hallucination_penalty
         self.token_budget_limit = token_budget_limit
+        self.contrastive_fix_bonus = contrastive_fix_bonus
+        self.contrastive_regression_penalty = contrastive_regression_penalty
+
+    @staticmethod
+    def _has_unwanted_trailing_rubric(completion: str, rubric: dict[str, Any] | None) -> bool:
+        if strip_trailing_rubric_json(completion) != completion.strip():
+            return True
+        if isinstance(rubric, dict) and (
+            "rubric_score_max" in rubric
+            or "pedagogical_hint" in rubric
+            or ("final_answer" in rubric and "steps" in rubric)
+        ):
+            return True
+        return False
 
     def score_completion(
         self,
@@ -93,15 +184,32 @@ class VMEGRPORewardEngine:
         prompt: str = "",
         subject: str = "toan",
         rag_context: str = "",
-        require_json_rubric: bool = True,
+        output_mode: OutputMode | str | None = None,
+        require_json_rubric: bool | None = None,
         token_count: int | None = None,
+        pass1_baseline: str | None = None,
     ) -> RewardBreakdown:
         extracted = extract_final_answer(completion)
         is_correct = bool(ground_truth.strip()) and answers_equivalent(extracted, ground_truth)
         answer_r = self.correct_answer_reward if is_correct else 0.0
 
+        norm_mode = str(output_mode).strip().lower() if output_mode is not None else None
+        if require_json_rubric is not None:
+            req_json = bool(require_json_rubric)
+        elif norm_mode == "json_rubric":
+            req_json = True
+        else:
+            req_json = False
+
         rubric, _ = extract_json_rubric(completion)
-        json_ok = (rubric is not None) if require_json_rubric else True
+        if req_json:
+            json_ok = rubric is not None
+        elif norm_mode == "tutor" or require_json_rubric is False:
+            json_ok = not self._has_unwanted_trailing_rubric(completion, rubric)
+        else:
+            # Backward-compatible unspecified mode: accept clean prose or valid JSON rubric
+            json_ok = True
+
         cjk_clean = len(detect_cjk_leakage(completion)) == 0
         format_r = self.valid_json_clean_vi_reward if (json_ok and cjk_clean) else 0.0
 
@@ -118,6 +226,7 @@ class VMEGRPORewardEngine:
         )
         violation_codes = [v.code for v in g_res.violations]
         severe_codes = {
+            "CJK_LEAKAGE",
             "FABRICATED_YEAR",
             "UNGROUNDED_SOCIAL_SCIENCE",
             "MISSING_RAG_REFUSAL",
@@ -131,7 +240,18 @@ class VMEGRPORewardEngine:
         has_severe = any(code in severe_codes for code in violation_codes)
         halluc_pen = self.rag_hallucination_penalty if has_severe else 0.0
 
-        total = round(answer_r + format_r + len_pen + halluc_pen, 6)
+        contrastive_r = 0.0
+        if pass1_baseline is not None:
+            contrastive_r = score_contrastive_pass2(
+                completion,
+                pass1_baseline,
+                ground_truth=ground_truth,
+                fix_bonus=self.contrastive_fix_bonus,
+                regression_penalty=self.contrastive_regression_penalty,
+                pass2_correct=is_correct,
+            )
+
+        total = round(answer_r + format_r + len_pen + halluc_pen + contrastive_r, 6)
         return RewardBreakdown(
             answer_reward=answer_r,
             format_and_lang_reward=format_r,
@@ -142,6 +262,7 @@ class VMEGRPORewardEngine:
             json_valid=json_ok,
             cjk_clean=cjk_clean,
             guardrail_violations=violation_codes,
+            contrastive_bonus=contrastive_r,
         )
 
 
@@ -185,6 +306,66 @@ def compute_grpo_policy_loss(
     }
 
 
+def _resolve_stop_token_ids(tokenizer: Any) -> tuple[int | None, int, set[int]]:
+    eos_id = getattr(tokenizer, "eos_token_id", None)
+    if isinstance(eos_id, list):
+        eos_id = eos_id[0] if eos_id else None
+    pad_id = getattr(tokenizer, "pad_token_id", None)
+    if pad_id is None:
+        pad_id = eos_id if eos_id is not None else 0
+    stop_ids: set[int] = set()
+    if eos_id is not None:
+        stop_ids.add(int(eos_id))
+    if hasattr(tokenizer, "convert_tokens_to_ids"):
+        try:
+            eot = tokenizer.convert_tokens_to_ids(VME11_END_TURN)
+            unk_id = getattr(tokenizer, "unk_token_id", None)
+            if isinstance(eot, int) and eot >= 0 and eot != unk_id:
+                stop_ids.add(eot)
+        except Exception:
+            pass
+    return eos_id, int(pad_id), stop_ids
+
+
+@torch.no_grad()
+def sample_pass1_baseline(
+    model: VME1LoopForConditionalGeneration,
+    tokenizer: Any,
+    prompt_text: str,
+    *,
+    max_new_tokens: int = 2048,
+) -> str:
+    """Deterministic greedy Pass-1 (`num_loops=1`) baseline completion for Contrastive Pass-2 GRPO."""
+    device = next(model.parameters()).device
+    enc = tokenizer(prompt_text, return_tensors="pt")
+    cur_ids = enc["input_ids"].to(device)
+    _, _, stop_ids = _resolve_stop_token_ids(tokenizer)
+
+    model.eval()
+    past_kv = model.create_kv_cache() if hasattr(model, "create_kv_cache") else None
+    gen_toks: list[int] = []
+
+    for step_idx in range(max_new_tokens):
+        step_in = cur_ids if step_idx == 0 else cur_ids[:, -1:]
+        out = model(
+            input_ids=step_in,
+            past_key_values=past_kv,
+            use_cache=True,
+            num_loops=1,
+        )
+        past_kv = out.past_key_values
+        next_tok = out.logits[:, -1, :].argmax(dim=-1, keepdim=True)
+        tok_val = int(next_tok.item())
+        gen_toks.append(tok_val)
+        cur_ids = torch.cat([cur_ids, next_tok], dim=-1)
+        if tok_val in stop_ids:
+            break
+
+    del past_kv
+    text = tokenizer.decode(gen_toks, skip_special_tokens=True)
+    return text.replace(VME11_END_TURN, "").strip()
+
+
 @torch.no_grad()
 def sample_rollouts_2pass(
     model: VME1LoopForConditionalGeneration,
@@ -198,11 +379,10 @@ def sample_rollouts_2pass(
 ) -> list[dict[str, Any]]:
     """Batched autoregressive 2-pass sampling with isolated Pass-1/Pass-2 KV cache."""
     device = next(model.parameters()).device
-    enc = tokenizer(prompt_text, return_tensors="pt").to(device)
-    prompt_ids = enc["input_ids"]
+    enc = tokenizer(prompt_text, return_tensors="pt")
+    prompt_ids = enc["input_ids"].to(device)
     prompt_len = int(prompt_ids.shape[1])
-    eos_id = tokenizer.eos_token_id
-    pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else (eos_id or 0)
+    _, pad_id, stop_ids = _resolve_stop_token_ids(tokenizer)
     batch_size = max(1, int(num_generations))
 
     model.eval()
@@ -234,7 +414,7 @@ def sample_rollouts_2pass(
         next_sorted_idx = torch.multinomial(filtered_probs, num_samples=1)
         next_tokens = sorted_indices.gather(-1, next_sorted_idx)
 
-        if eos_id is not None:
+        if stop_ids:
             next_tokens = torch.where(
                 finished.unsqueeze(-1),
                 torch.full_like(next_tokens, pad_id),
@@ -245,7 +425,7 @@ def sample_rollouts_2pass(
         for b_idx, tok_val in enumerate(tok_list):
             if not bool(finished[b_idx].item()):
                 generated_per_seq[b_idx].append(int(tok_val))
-                if eos_id is not None and int(tok_val) == int(eos_id):
+                if int(tok_val) in stop_ids:
                     finished[b_idx] = True
 
         cur_ids = torch.cat([cur_ids, next_tokens], dim=-1)
@@ -262,6 +442,7 @@ def sample_rollouts_2pass(
         labels = full_ids.clone()
         labels[:prompt_len] = -100
         completion_text = tokenizer.decode(gen_toks, skip_special_tokens=True)
+        completion_text = completion_text.replace(VME11_END_TURN, "").strip()
         rollouts.append(
             {
                 "full_ids": full_ids,
@@ -286,14 +467,19 @@ def run_grpo_training(
     grpo_cfg = cfg["grpo"]
     rew_cfg = cfg["rewards"]
     tr_cfg = cfg["training"]
+    data_cfg = cfg["data"]
 
     reward_engine = VMEGRPORewardEngine(
         correct_answer_reward=float(rew_cfg.get("correct_answer_sympy", 1.0)),
         valid_json_clean_vi_reward=float(rew_cfg.get("valid_json_and_clean_vi", 0.3)),
         token_budget_penalty=float(rew_cfg.get("token_budget_penalty", -0.5)),
         rag_hallucination_penalty=float(rew_cfg.get("rag_hallucination_penalty", -2.0)),
-        token_budget_limit=int(cfg["data"].get("token_budget_limit", 1280)),
+        token_budget_limit=int(data_cfg.get("token_budget_limit", 2048)),
+        contrastive_fix_bonus=float(rew_cfg.get("contrastive_fix_bonus", 0.5)),
+        contrastive_regression_penalty=float(rew_cfg.get("contrastive_regression_penalty", -0.5)),
     )
+    use_gemma4_native = bool(data_cfg.get("use_gemma4_native", True))
+    use_contrastive_pass2 = bool(grpo_cfg.get("contrastive_pass2", True))
 
     using_peft = hasattr(policy_model.base_model, "disable_adapter")
     if not using_peft:
@@ -351,7 +537,7 @@ def run_grpo_training(
     num_gens = int(grpo_cfg.get("num_generations", 6))
     clip_eps = float(grpo_cfg.get("clip_eps", 0.2))
     kl_beta = float(grpo_cfg.get("beta", 0.04))
-    max_new_tokens = int(cfg["data"].get("max_completion_length", 1536))
+    max_new_tokens = int(data_cfg.get("max_completion_length", 2048))
     max_steps = int(tr_cfg.get("max_steps", 0))
     logging_steps = int(tr_cfg.get("logging_steps", 2))
     save_steps = int(tr_cfg.get("save_steps", 200))
@@ -377,16 +563,22 @@ def run_grpo_training(
         prompts_scanned += 1
         prompt_text = str(item["prompt"])
         rag_ctx = str(item.get("rag_context", "")).strip()
-        subj = str(item.get("subject", "toan"))
-        mode = str(item.get("mode", "think"))
-        req_json = bool(item.get("require_json_rubric", True))
-        sys_p = build_system_prompt(
-            subj,
-            mode=mode,
-            require_json_rubric=req_json,
-            rag_context=rag_ctx,
+        formatted_prompt, output_mode, req_json = build_grpo_prompt(
+            item,
+            use_gemma4_native=use_gemma4_native,
         )
-        formatted_prompt = f"### Hướng dẫn:\n{sys_p}\n\n### Câu hỏi:\n{prompt_text}\n\n### Trả lời:\n"
+
+        pass1_baseline: str | None = None
+        if use_contrastive_pass2:
+            if "pass1_baseline" in item and item["pass1_baseline"] is not None:
+                pass1_baseline = str(item["pass1_baseline"])
+            else:
+                pass1_baseline = sample_pass1_baseline(
+                    policy_model,
+                    tokenizer,
+                    formatted_prompt,
+                    max_new_tokens=max_new_tokens,
+                )
 
         rollouts = sample_rollouts_2pass(
             policy_model,
@@ -405,8 +597,10 @@ def run_grpo_training(
                 prompt=prompt_text,
                 subject=str(item.get("subject", "toan")),
                 rag_context=rag_ctx,
-                require_json_rubric=bool(item.get("require_json_rubric", True)),
+                output_mode=output_mode,
+                require_json_rubric=req_json,
                 token_count=r["completion_tokens"],
+                pass1_baseline=pass1_baseline,
             )
             for r in rollouts
         ]
@@ -575,6 +769,8 @@ def main() -> int:
         tokenizer = AutoTokenizer.from_pretrained(init_ckpt)
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
+        if bool(cfg.get("data", {}).get("use_gemma4_native", True)):
+            apply_vme11_chat_template(tokenizer)
 
         dtype = torch.bfloat16 if cfg["training"].get("bf16", True) else torch.float32
         device_map = "cuda:0" if torch.cuda.is_available() else None

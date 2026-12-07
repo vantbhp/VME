@@ -42,6 +42,12 @@ from architecture.modeling_vme_loop import (
     VME1LoopConfig,
     VME1LoopForConditionalGeneration,
 )
+from architecture.prompt_format import (
+    OutputMode,
+    apply_vme11_chat_template,
+    format_gemma4_native_prompt,
+    strip_trailing_rubric_json,
+)
 from architecture.turboquant_kv_cache import TurboQuantDynamicCache
 from scripts.quantize_loop_aware_16gb import (
     RecoveryLoRALinear,
@@ -301,17 +307,35 @@ def generate_response(
     prompt: str,
     *,
     system_prompt: str | None = None,
+    rag_context: str | list[dict[str, Any]] | None = None,
+    output_mode: OutputMode = "tutor",
+    strip_rubric: bool = True,
     loop_mode: str = "adaptive",
     turboquant_kv: bool = False,
     max_new_tokens: int = 256,
     temperature: float = 0.0,
 ) -> dict[str, Any]:
     """Generate a response using Pass-1, Pass-2, or Adaptive Depth Gate (+ optional TurboQuant-3bit KV)."""
-    sys_text = system_prompt or (
-        "Bạn là gia sư AI STEM tiếng Việt VME-1.0 (GDPT 2018). "
-        "Trả lời chính xác, rõ ràng bằng tiếng Việt chuẩn, không chèn ký tự Hán tự."
+    use_v11_native = bool(getattr(tokenizer, "chat_template", None)) and "<start_of_turn>" in str(
+        getattr(tokenizer, "chat_template", "")
     )
-    full_prompt = f"### Hướng dẫn:\n{sys_text}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
+    if use_v11_native:
+        full_prompt = format_gemma4_native_prompt(
+            prompt,
+            system_prompt=system_prompt,
+            rag_context=rag_context,
+            output_mode=output_mode,
+            add_generation_prompt=True,
+        )
+        eos_ids = apply_vme11_chat_template(tokenizer)
+    else:
+        sys_text = system_prompt or (
+            "Bạn là gia sư AI STEM tiếng Việt VME-1.0 (GDPT 2018). "
+            "Trả lời chính xác, rõ ràng bằng tiếng Việt chuẩn, không chèn ký tự Hán tự."
+        )
+        full_prompt = f"### Hướng dẫn:\n{sys_text}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
+        eos_ids = [tokenizer.eos_token_id] if tokenizer.eos_token_id is not None else []
+
     device = next(model.parameters()).device
     enc = tokenizer(full_prompt, return_tensors="pt").to(device)
     prompt_tokens = int(enc["input_ids"].shape[1])
@@ -320,7 +344,7 @@ def generate_response(
         "max_new_tokens": max_new_tokens,
         "do_sample": temperature > 0.0,
         "pad_token_id": tokenizer.pad_token_id,
-        "eos_token_id": tokenizer.eos_token_id,
+        "eos_token_id": eos_ids if len(eos_ids) > 1 else (eos_ids[0] if eos_ids else tokenizer.eos_token_id),
     }
     if temperature > 0.0:
         gen_kwargs["temperature"] = temperature
@@ -345,6 +369,8 @@ def generate_response(
 
     new_tokens = out_ids[0, prompt_tokens:]
     text = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+    if strip_rubric and output_mode == "tutor":
+        text = strip_trailing_rubric_json(text)
     gen_token_count = int(new_tokens.shape[0])
 
     result: dict[str, Any] = {

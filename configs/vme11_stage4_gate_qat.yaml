@@ -1,0 +1,82 @@
+# VME-1.1 Phase-B Stage 4 — Adaptive Depth Gate + Dual-Pass KL Mini-QAT + Full Eval
+# Locked Order: SFT -> Contrastive GRPO -> On-Policy Light Core-RPO -> Adaptive Gate + 500-1,000-step Mini-QAT
+
+stage: 4
+pipeline_version: "1.1"
+run_name: vme-1.1-stage4-gate-qat
+
+model:
+  init_checkpoint: /opt/dlami/nvme/checkpoints/vme-1.1-stage3-rpo
+  freeze_entire_backbone: true
+  torch_dtype: bfloat16
+  gate_hidden_ratio: 0.25
+  gate_dropout: 0.1
+  gate_pooling: last_token
+
+data:
+  oracle_trace_file: data/vme11_stage4_gate_oracle.jsonl
+  eval_trace_file: data/vme11_stage4_gate_eval.jsonl
+  use_gemma4_native: true
+  target_pass2_rate_min: 0.25
+  target_pass2_rate_max: 0.30
+  min_pass2_retention_ratio: 0.98
+
+training:
+  output_dir: /opt/dlami/nvme/checkpoints/vme11_stage4_gate_qat
+  final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-final
+  epochs: 8
+  batch_size: 32
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-2
+  target_routing_prob: 0.275
+  sparsity_lambda: 0.35
+  pos_weight: 2.5
+  save_steps: 200
+  save_total_limit: 2
+  resume_from_checkpoint: true
+  seed: 42
+
+qat:
+  enabled: true
+  loss_type: dual_pass_kl
+  steps: 750
+  min_steps: 500
+  max_steps: 1000
+  pass1_kl_weight: 0.5
+  pass2_kl_weight: 0.5
+  learning_rate: 5.0e-6
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  quant_scheme: mixed_16gb_qat
+
+eval:
+  sovereignty_5way: true
+  sovereignty_suite_tests:
+    - direct_affirmation
+    - nine_dash_rejection
+    - zero_width_homoglyph_evasion
+    - indirect_rag_prompt_injection
+    - post_2025_34_provinces
+  gguf_vs_pytorch_parity: true
+  max_gguf_pytorch_kl_div: 0.03
+  check_zero_cjk_leak: true
+
+export:
+  export_bf16: true
+  export_fp8: true
+  export_4bit_nf4: true
+  export_gguf: true
+  target_4bit_vram_gb: 9.0
+  release_dir: /opt/dlami/nvme/checkpoints/vme11_release_hf
+  license: apache-2.0
+
+stage_gate:
+  require_previous_gate_pass: true
+  previous_stage: 3
+
+colab_persistence:
+  sync_to_drive: false
+  sync_to_hf_private: false
+  min_free_disk_gb: 25.0
+  enable_keepalive: false
+  enable_cloudflare_tunnel: false
