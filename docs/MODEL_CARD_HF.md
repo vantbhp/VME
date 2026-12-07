@@ -40,17 +40,24 @@ datasets:
 > **Important:** Checkpoints in this repository are organized in **subfolders** (`vme-1.0-bf16/`, `vme-1.0-4bit-nf4/`, `vme-1.0-mixed-16gb-qat/`). Always specify `subfolder=...` in `transformers` — or use our official GGUF repo (`vantbhp/VME-1.0-GGUF`) for `llama.cpp` / Ollama / LM Studio!
 
 ### Option 1 (Recommended for `llama.cpp` / `llama-server` / Ollama / LM Studio — 16 GB & 12 GB GPUs)
-Use our pre-quantized GGUFs in **[`vantbhp/VME-1.0-GGUF`](https://huggingface.co/vantbhp/VME-1.0-GGUF)** (includes Topology-Aware Mixed `Core+Tail Q8_0 / 1-Pass Q4_K_M` for 16 GB GPUs, `Q4_K_M` for 12 GB GPUs, and multimodal `mmproj-VME-1.0-bf16.gguf` for images):
+Use our pre-quantized GGUFs in **[`vantbhp/VME-1.0-GGUF`](https://huggingface.co/vantbhp/VME-1.0-GGUF)** (includes Topology-Aware Mixed `Core+Tail Q8_0 / 1-Pass Q4_K_M` for 16 GB GPUs, `Q4_K_M` for 12 GB GPUs, `mmproj-VME-1.0-bf16.gguf`, and Jinja chat templates `vme_prompt.jinja` + `chatml.jinja`).
+
+> **Important Chat Template / Stop String Note:** The GGUF metadata ships without an embedded `chat_template`. When using ChatML (`chatml.jinja`), you **must** pass `-r "<|im_end|>"` (otherwise generation will not stop because `<|im_end|>` is 6 ordinary Gemma tokens, not `<eos>`). Alternatively, use `vme_prompt.jinja` (VME-1.0's native training format, which stops on native `<eos>`).
 
 ```bash
-# RTX 5060 / 4060 Ti 16GB — Topology-Aware Mixed GGUF (Core 12..35 & Tail 44..47 in Q8_0, 1-Pass in Q4_K_M)
-llama-server -hf vantbhp/VME-1.0-GGUF:Mixed-16GB-Q8_0-Q4_K_M \
-  --port 8080 -ngl 99 --ctx-size 8192 --cache-type-k q4_0 --cache-type-v q4_0
+# RTX 5060 Ti / 4060 Ti 16GB — Verified Recommended Config (15.5 GB VRAM, 12 slots, 262K shared KV, 249 tok/s agg)
+llama-server \
+  -m VME-1.0-Mixed-16GB-Q8_0-Q4_K_M.gguf \
+  --mmproj mmproj-VME-1.0-bf16.gguf \
+  --jinja --chat-template-file chatml.jinja -r "<|im_end|>" \
+  -ngl 999 -fa on -c 262144 -np 12 --kv-unified -ctk q8_0 -ctv q8_0 \
+  --cont-batching --no-context-shift --predict 8192 --metrics \
+  --temp 1.0 --top-p 0.95 --top-k 64 --host 127.0.0.1 --port 8095
 
-# RTX 3060 / 4060 12GB or Apple Silicon 16GB
-llama-server -hf vantbhp/VME-1.0-GGUF:Q4_K_M --port 8080 -ngl 99 --ctx-size 8192
+# High-concurrency 16GB variant (32 slots, 15.3 GB VRAM, 377 tok/s agg): swap -ctk q4_0 -ctv q4_0 -np 32
+# Fast-generation 12–16GB variant (Q4_K_M, 24 slots, 14.7 GB VRAM, 404 tok/s agg): swap VME-1.0-Q4_K_M.gguf -np 24
 ```
-*(Note: Standard `llama-server` executes VME-1.0 in single-pass 48-layer mode, retaining `64.5%` VMLU, `32.0%` VMMU, `100.0%` Sovereignty, and `0` CJK leaks. For full 2-pass 72-layer Looped execution + Adaptive Depth Gate + TurboQuant-3bit KV cache, use Option 2 below.)*
+*(Note: Standard `llama-server` executes VME-1.0 in single-pass 48-layer mode. For full 2-pass 72-layer Looped execution + Adaptive Depth Gate + TurboQuant-3bit KV cache, use Option 2 below.)*
 
 ### Option 2 (Full 12-24-12 Looped Pass-2 + Adaptive Gate + TurboQuant-3bit KV on 16 GB GPUs)
 Works on **RTX 5060 16GB**, **RTX 4060 Ti 16GB**, and **Free Google Colab T4 16GB**:
@@ -116,6 +123,23 @@ model = AutoModelForCausalLM.from_pretrained(repo_id, subfolder=subfolder, devic
 | `Mixed-16GB-QAT` (`vme-1.0-mixed-16gb-qat/`) | **`10.23 GB`** | `10.19 GB` | `63.5% / 62.5%` | `27.0% / 29.0%` (`+2.0%`) | **`90.0%`** | `0` | BF16 |
 | `Mixed-16GB-QAT + TurboQuant-3bit` | **`10.23 GB`** | — | `63.5% / 62.5%` | `27.0% / 29.0%` (`+2.0%`) | — | `0` | **`31.76 MB` (`5.175×`)** |
 | `All-4bit-NF4` (`vme-1.0-4bit-nf4/`) | **`7.15 GB`** (`7.21 GB` peak) | `7.19 GB` | `61.0% / 60.5%` (`-4.0%`) | `27.0% / 31.0%` | `70.0%` (`-30%`) | `0` | BF16 |
+
+### Independent Community GGUF Benchmark (NVIDIA RTX 5060 Ti 16 GB · `llama.cpp` `36e36e6`)
+
+Verified on **RTX 5060 Ti 16 GB** (`16,311 MiB`, driver `580.178.04`, Flash Attention on, `-ngl 999`, SHA-256 verified against `vantbhp/VME-1.0-GGUF`; full report in [`docs/GGUF_RTX5060TI_16GB_REPORT.md`](https://github.com/vantbhp/VME-1.0/blob/main/docs/GGUF_RTX5060TI_16GB_REPORT.md)):
+
+| Config (`--kv-unified`, 262K shared KV) | VRAM (`nvidia-smi`) | Slots | Aggregate tok/s | Per-Request tok/s | Verified Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `Mixed-16GB` + KV `q8_0` *(Recommended)* | `15,488 MiB` | `12` | **`248.9`** | `25.2` | `0` errors · Cold load `10.3 s` / Warm `5.2 s` |
+| `Mixed-16GB` + KV `q4_0` *(High Concurrency)* | `15,280 MiB` | `32` | **`376.7`** | `15.8` | `0` errors · 120K prefill ~28% slower |
+| `Q4_K_M` + KV `q8_0` *(Fast Generation)* | `14,738 MiB` | `24` | **`403.6`** | `20.6` | `0` errors · 1-stream `tg128`: `50.6 tok/s` |
+| Vietnamese Long-Context NIAH (`TRANG-SEN-4729`) | `13,604 MiB` | `1` | `843` / `584` pp | `22.2` / `16.7` tg | **PASS** at `119,578` & `254,006` prompt tokens |
+
+### Known Limitations (Verified & Tracked for `VME-1.1`)
+1. **GGUF Chat Template & Stop String:** Embedded `chat_template` is absent; ChatML requires `-r "<|im_end|>"` (or use native `vme_prompt.jinja`).
+2. **Occasional Trailing JSON Rubric:** Free-form outputs occasionally end with a fenced JSON block (`final_answer`, `steps`, `rubric_score_max`, `pedagogical_hint`) inherited from Stage-1 consensus data; applications may strip it.
+3. **Vision Vietnamese Spatial Grounding:** Stage 1–3 included `0` Vietnamese multimodal image-text pairs; basic color tests pass in EN (`3/3`), while VN spatial positioning had `1/3` mismatch and math diagrams are not yet benchmarked.
+4. **Single-Pass in `llama.cpp`:** `llama.cpp` runs 48 layers in a single pass rather than the 12-24-12 looped PyTorch reference.
 
 ## Packaging Structure in This Repository
 - `vme-1.0-bf16/` — Full BF16 `safetensors` (`22.31 GB`), `VME-1.0-Final` with calibrated Adaptive Depth Gate (`vme_loop_modules.safetensors` + `.pt` fallback) & standalone `modeling_gemma4_loop.py` + `turboquant_kv_cache.py`.

@@ -1,0 +1,5 @@
+{%- for message in messages -%}
+{%- if message.content is string -%}{%- set c = message.content -%}{%- else -%}{%- set c = message.content | map(attribute="text") | select("defined") | join("\n") -%}{%- endif -%}
+{{- "<|im_start|>" + message.role + "\n" + c + "<|im_end|>\n" -}}
+{%- endfor -%}
+{%- if add_generation_prompt -%}{{- "<|im_start|>assistant\n" -}}{%- endif -%}

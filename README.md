@@ -57,6 +57,22 @@ Looped Transformers only justify their architectural complexity if **Pass 2 (Sys
 ![Stage Evolution](outputs/figures/fig1_stage_evolution.svg)
 ![5-Way Quantization & TurboQuant Ablation](outputs/figures/fig2_quant_5way_turboquant.svg)
 
+#### Verified Community Deployment Benchmark — NVIDIA RTX 5060 Ti 16 GB (`llama.cpp` build `36e36e6`)
+
+Independent hardware verification of [`vantbhp/VME-1.0-GGUF`](https://huggingface.co/vantbhp/VME-1.0-GGUF) on an **NVIDIA GeForce RTX 5060 Ti 16 GB** (`driver 580.178.04`, Flash Attention on, `-ngl 999`, all SHA-256 checksums matched — full report in [`docs/GGUF_RTX5060TI_16GB_REPORT.md`](docs/GGUF_RTX5060TI_16GB_REPORT.md)):
+
+| Configuration (`--kv-unified`, 262K shared cache) | VRAM (`nvidia-smi`) | Slots | Aggregate Throughput | Per-Request | Errors / Notes |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`VME-1.0-Mixed-16GB-Q8_0-Q4_K_M.gguf` + KV `q8_0`** *(Recommended)* | **`15,488 MiB`** | `12` | **`248.9 tok/s`** | `25.2 tok/s` | `0` errors · Cold load `10.3 s` / Warm `5.2 s` · 1-stream `tg128`: `37.6 tok/s` |
+| **`VME-1.0-Mixed-16GB-Q8_0-Q4_K_M.gguf` + KV `q4_0`** *(High Concurrency)* | **`15,280 MiB`** | `32` | **`376.7 tok/s`** | `15.8 tok/s` | `0` errors · Long-prompt prefill ~28% slower |
+| **`VME-1.0-Q4_K_M.gguf` + KV `q8_0`** *(Fast Generation)* | **`14,738 MiB`** | `24` | **`403.6 tok/s`** | `20.6 tok/s` | `0` errors · 1-stream `tg128`: `50.6 tok/s` |
+| **Long-Context Vietnamese NIAH (`TRANG-SEN-4729`)** | `13,604 MiB` (1 slot) | `1` | `843 tok/s` pp (`119,578` tok) / `584 tok/s` pp (`254,006` tok) | `22.2` / `16.7 tok/s` | **100% PASS** at both `119,578` & `254,006` prompt tokens (full `262,144` context) |
+
+> **Critical GGUF Deployment Notes (Verified):**
+> 1. **Chat Template & Stop String:** `VME-1.0` GGUFs ship without embedded `chat_template` metadata. Use [`configs/vme_prompt.jinja`](configs/vme_prompt.jinja) (native training format, terminates on `<eos>`) **or** [`configs/chatml.jinja`](configs/chatml.jinja) with **`-r "<|im_end|>"`** (without `-r "<|im_end|>"`, ChatML generation does not stop because `<|im_end|>` tokenizes into 6 ordinary tokens).
+> 2. **Occasional Trailing JSON Rubric:** Stage-1 consensus data retained the 3-Teacher `RubricJSONSchema` block (`final_answer`, `steps`, `rubric_score_max`, `pedagogical_hint`), so free-form answers occasionally end with a fenced JSON block; strip client-side if unwanted.
+> 3. **Vision (`mmproj`) & Single-Pass Caveat:** `mmproj-VME-1.0-bf16.gguf` works for basic images (Vietnamese spatial alignment needs `VME-1.1` multimodal fine-tuning; math diagrams not yet evaluated). Standard `llama.cpp` runs single-pass 48L — use `scripts/load_vme_16gb.py` for full 2-pass 72L Looped Core + Adaptive Gate.
+
 ---
 
 ## Proof 2 — Ultra-Clean Standalone Looped Architecture & 1-Click Colab Demo
@@ -147,6 +163,7 @@ python -m eval.plot_ablation_figures --ablation-json ./outputs/ablation_stage3.j
 | [`docs/blog_huggingface.md`](docs/blog_huggingface.md) | Engineering deep-dive: *"Why We Ditched MoE LoRA and Upcycled Gemma 4 12B into a Looped Transformer on 1× RTX PRO 6000"* |
 | [`docs/post_localllama_reddit.md`](docs/post_localllama_reddit.md) | Community launch post for `r/LocalLLaMA` (including 4-bit ~9GB quickstart) |
 | [`docs/MODEL_CARD_HF.md`](docs/MODEL_CARD_HF.md) | Hugging Face Model Card for `vantbhp/VME-1.0` |
+| [`docs/GGUF_RTX5060TI_16GB_REPORT.md`](docs/GGUF_RTX5060TI_16GB_REPORT.md) | Independent RTX 5060 Ti 16 GB `llama.cpp` deployment report (262K NIAH, 12–32 slots, VRAM & stop-string audit) |
 | [`docs/DATASET_CARD_HF.md`](docs/DATASET_CARD_HF.md) | Hugging Face Dataset Cards for `vantbhp/VME-1.0-STEM-Socratic-VN` & `vantbhp/vn-sovereignty-eval` |
 | [`docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md`](docs/LEGAL_AND_OPEN_SOURCE_AUDIT.md) | Full 5-layer Legal, Licensing, Copyright & Sovereignty Audit |
 | [`NOTICE`](NOTICE) | Mandatory Apache 2.0 & Gemma Terms of Use Dual-Notice attribution file |

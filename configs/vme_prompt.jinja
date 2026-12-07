@@ -1,0 +1,22 @@
+{%- set ns = namespace(sys="", turns=[]) -%}
+{%- for message in messages -%}
+{%- if message.content is string -%}{%- set c = message.content -%}{%- else -%}{%- set c = message.content | map(attribute="text") | select("defined") | join("\n") -%}{%- endif -%}
+{%- if message.role == "system" -%}
+{%- set ns.sys = (ns.sys + "\n" + c) if ns.sys else c -%}
+{%- else -%}
+{%- set ns.turns = ns.turns + [{"role": message.role, "content": c}] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if ns.sys -%}
+{{- "### Hướng dẫn:\n" + ns.sys + "\n\n" -}}
+{%- endif -%}
+{%- for t in ns.turns -%}
+{%- if t.role == "user" -%}
+{{- "### Câu hỏi:\n" + t.content + "\n\n" -}}
+{%- elif t.role == "assistant" -%}
+{{- "### Trả lời:\n" + t.content + eos_token + "\n\n" -}}
+{%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+{{- "### Trả lời:\n" -}}
+{%- endif -%}
