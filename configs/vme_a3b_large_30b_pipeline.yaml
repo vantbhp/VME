@@ -17,7 +17,7 @@ model:
   multimodal_omni: true
   trust_remote_code: true
   torch_dtype: bfloat16
-  attn_implementation: sdpa
+  attn_implementation: eager
   mamba_state_dtype: float32
 
 data:
