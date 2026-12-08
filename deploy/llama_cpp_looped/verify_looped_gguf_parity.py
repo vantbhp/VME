@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Live Apple M4 Metal Parity & Benchmark Suite for Native llama.cpp VME 12-24-12 Looped Core.
+"""Live Apple Metal / CUDA Parity & Benchmark Suite for Unified Native llama.cpp VME Looped Core.
+
+Supports both `gemma4` (12-24-12, VME-1.0 / VME-1.1) and `mistral3` (10-20-10, VME-LTF-Large-1.0).
 
 Verifies and measures:
   1. Exact 1-pass backward compatibility:
-       unpatched VME-1.0 GGUF == Looped GGUF (--vme-loops 1) == Looped GGUF (LLAMA_VME_LOOPS=1)
-  2. Step-0 Zero-Init mathematical identity on Metal (-ngl 99 -ub 512):
-       Looped GGUF (--vme-loops 2 --override-kv gemma4.vme.loop_alpha=float:0.0) == 1-pass
-  3. Live 2-pass Looped Core (alpha=0.045, trained VMERMSNorm) on Metal:
-       - Real Pass-1 vs Pass-2 logprob shift (bounded, non-zero, consistent with tanh(0.045))
-       - Multi-prompt Vietnamese GDPT-2018 generation (160 tokens, greedy) via both
-         `/completion` and `/v1/chat/completions` (testing embedded `tokenizer.chat_template`)
+       unpatched GGUF == Looped GGUF (--vme-loops 1) == Looped GGUF (LLAMA_VME_LOOPS=1)
+  2. Step-0 Zero-Init mathematical identity (-ngl 99 -ub 512):
+       Looped GGUF (--vme-loops 2 --override-kv {arch}.vme.loop_alpha=float:0.0) == 1-pass
+  3. Live 2-pass Looped Core (`--vme-loops 2` and `LLAMA_VME_LOOPS=2`):
+       - Real Pass-1 vs Pass-2 logprob shift (bounded, non-zero when |alpha| > 0; zero when alpha == 0)
+       - Multi-prompt Vietnamese GDPT-2018 generation (greedy) via both `/completion` and
+         `/v1/chat/completions` (testing embedded `tokenizer.chat_template` when present)
        - Zero repetition collapse, zero CJK leakage, zero NaN/crash
        - Measured prompt eval (`pp tok/s`) and token generation (`tg tok/s`) for 1-pass vs 2-pass
        - Exact `--vme-loops 2` vs `LLAMA_VME_LOOPS=2` parity
@@ -36,6 +38,8 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+SUPPORTED_ARCHES: tuple[str, ...] = ("gemma4", "mistral3")
 
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
@@ -129,6 +133,26 @@ def _format_gemma_turn_prompt(user_text: str) -> str:
     return f"<start_of_turn>user\n{user_text}<end_of_turn>\n<start_of_turn>model\n"
 
 
+def _format_mistral3_turn_prompt(user_text: str) -> str:
+    return f"[INST]{user_text}[/INST]"
+
+
+def _format_turn_prompt(user_text: str, arch: str) -> str:
+    if arch == "gemma4":
+        return _format_gemma_turn_prompt(user_text)
+    if arch == "mistral3":
+        return _format_mistral3_turn_prompt(user_text)
+    raise ValueError(f"Unsupported architecture for prompt formatting: {arch!r}")
+
+
+def _stop_tokens_for_arch(arch: str) -> list[str]:
+    if arch == "gemma4":
+        return ["<end_of_turn>", "<eos>", "<turn|>"]
+    if arch == "mistral3":
+        return ["</s>", "[/INST]"]
+    return ["</s>", "<eos>"]
+
+
 def _compare_top_logprobs(
     probs_a: list[dict[str, Any]],
     probs_b: list[dict[str, Any]],
@@ -185,6 +209,7 @@ class ManagedLlamaServer:
         server_bin: Path,
         model_path: Path,
         *,
+        arch: str = "gemma4",
         extra_args: list[str] | None = None,
         env_overrides: dict[str, str] | None = None,
         ctx_size: int = 2048,
@@ -193,6 +218,7 @@ class ManagedLlamaServer:
     ) -> None:
         self.server_bin = server_bin
         self.model_path = model_path
+        self.arch = arch
         self.extra_args = list(extra_args or [])
         self.env_overrides = dict(env_overrides or {})
         self.ctx_size = ctx_size
@@ -242,7 +268,7 @@ class ManagedLlamaServer:
             text=True,
         )
 
-        deadline = time.time() + 120.0
+        deadline = time.time() + 180.0
         while time.time() < deadline:
             if self.proc.poll() is not None:
                 log_tail = self.read_log_tail(60)
@@ -292,7 +318,7 @@ class ManagedLlamaServer:
             "seed": seed,
             "n_probs": n_probs,
             "cache_prompt": False,
-            "stop": ["<end_of_turn>", "<eos>", "<turn|>"],
+            "stop": _stop_tokens_for_arch(self.arch),
         }
         return _http_json(f"{self.base_url}/completion", payload=payload, timeout=180.0)
 
@@ -308,7 +334,7 @@ class ManagedLlamaServer:
             "messages": [
                 {
                     "role": "system",
-                    "content": "Bạn là gia sư AI giáo dục phổ thông Việt Nam VME-1.1. Trả lời chính xác bằng tiếng Việt chuẩn, không chèn ký tự Hán tự.",
+                    "content": "Bạn là gia sư AI giáo dục phổ thông Việt Nam VME. Trả lời chính xác bằng tiếng Việt chuẩn, không chèn ký tự Hán tự.",
                 },
                 {"role": "user", "content": user_text},
             ],
@@ -347,6 +373,7 @@ def _run_perplexity(
     vme_loops: int,
     ctx_size: int = 512,
     chunks: int = 2,
+    n_gpu_layers: int = 99,
 ) -> dict[str, Any]:
     cmd = [
         str(ppl_bin),
@@ -357,7 +384,7 @@ def _run_perplexity(
         "--vme-loops",
         str(vme_loops),
         "-ngl",
-        "99",
+        str(n_gpu_layers),
         "-c",
         str(ctx_size),
         "-b",
@@ -368,7 +395,7 @@ def _run_perplexity(
         str(chunks),
     ]
     t0 = time.perf_counter()
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=240)
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=300)
     elapsed_s = time.perf_counter() - t0
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     m = re.search(r"Final estimate:\s*PPL\s*=\s*([0-9.]+)\s*\+/-\s*([0-9.]+)", combined)
@@ -440,17 +467,20 @@ def _collect_hardware_info(llama_cpp_dir: Path) -> dict[str, Any]:
         ).strip()
     except Exception:
         pass
+    backend = "Apple Metal (MTL0)" if platform.system() == "Darwin" else "CUDA / CPU"
     return {
         "cpu_brand": cpu_brand,
         "os": f"{platform.system()} {platform.release()} ({platform.machine()})",
         "ram_gib": round(mem_bytes / (1024**3), 2) if mem_bytes else None,
         "llama_cpp_base_commit": git_rev,
-        "backend": "Apple Metal (MTL0)",
+        "backend": backend,
     }
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Verify native llama.cpp VME 12-24-12 Looped Core parity on Apple M4 Metal.")
+    parser = argparse.ArgumentParser(
+        description="Verify native llama.cpp VME Looped Core parity for gemma4 or mistral3 GGUFs."
+    )
     parser.add_argument(
         "--llama-cpp-dir",
         type=Path,
@@ -467,6 +497,13 @@ def parse_args() -> argparse.Namespace:
         default=Path("/Volumes/AISoloFounder_1TB/vme_gguf_work/llama.cpp/build/vme_poc/VME-1.0-Q4_K_M-Looped.gguf"),
     )
     parser.add_argument(
+        "--arch",
+        type=str,
+        choices=("auto", *SUPPORTED_ARCHES),
+        default="auto",
+        help="Architecture to verify (`auto` reads `general.architecture` from --looped-gguf).",
+    )
+    parser.add_argument(
         "--output-json",
         type=Path,
         default=Path("/Users/starrybooapp/Desktop/ASFVME/VME-1.0/outputs/vme11_looped_gguf_parity.json"),
@@ -474,6 +511,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n-predict", type=int, default=160)
     parser.add_argument("--ctx-size", type=int, default=2048)
     parser.add_argument("--ubatch-size", type=int, default=512)
+    parser.add_argument("--n-gpu-layers", type=int, default=99)
+    parser.add_argument("--skip-chat-check", action="store_true", help="Skip /v1/chat/completions check.")
+    parser.add_argument("--skip-perplexity", action="store_true", help="Skip llama-perplexity check.")
     return parser.parse_args()
 
 
@@ -483,34 +523,57 @@ def main() -> int:
     server_bin = bin_dir / "llama-server"
     ppl_bin = bin_dir / "llama-perplexity"
 
-    for p in (server_bin, ppl_bin, args.unpatched_gguf, args.looped_gguf):
+    required_files = [server_bin, args.unpatched_gguf, args.looped_gguf]
+    if not args.skip_perplexity:
+        required_files.append(ppl_bin)
+    for p in required_files:
         if not p.is_file():
             raise FileNotFoundError(f"Required file not found: {p}")
 
+    looped_meta = _read_gguf_vme_metadata(args.looped_gguf, args.llama_cpp_dir)
+    arch = str(looped_meta["arch"])
+    if args.arch == "auto":
+        if arch not in SUPPORTED_ARCHES:
+            raise ValueError(f"Unsupported GGUF architecture {arch!r}; expected one of {SUPPORTED_ARCHES}")
+    elif arch != args.arch:
+        raise ValueError(f"Expected `--arch {args.arch}`, but looped GGUF has `general.architecture == {arch!r}`")
+
+    n_phys = int(looped_meta["block_count"])
+    loop_start = int(looped_meta["vme_loop_start"] or 0)
+    loop_end = int(looped_meta["vme_loop_end"] or 0)
+    n_core = max(0, loop_end - loop_start)
+    effective_layers_2pass = n_phys + n_core
+    theoretical_layer_ratio = round(effective_layers_2pass / n_phys, 4) if n_phys > 0 else None
+    vme_alpha = looped_meta["vme_loop_alpha"]
+    is_zero_init_ckpt = vme_alpha is None or abs(float(vme_alpha)) <= 1e-6
+
     report: dict[str, Any] = {
         "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "arch": arch,
         "hardware": _collect_hardware_info(args.llama_cpp_dir),
-        "looped_gguf_metadata": _read_gguf_vme_metadata(args.looped_gguf, args.llama_cpp_dir),
+        "looped_gguf_metadata": looped_meta,
         "unpatched_gguf_path": str(args.unpatched_gguf),
         "unpatched_gguf_size_bytes": int(args.unpatched_gguf.stat().st_size),
     }
 
-    parity_prompt = _format_gemma_turn_prompt(VIETNAMESE_TEST_PROMPTS[0]["user"])
+    parity_prompt = _format_turn_prompt(VIETNAMESE_TEST_PROMPTS[0]["user"], arch)
 
     # ------------------------------------------------------------------
-    # 1. Unpatched 1-pass baseline on Metal
+    # 1. Unpatched 1-pass baseline
     # ------------------------------------------------------------------
-    print("[1/5] Running unpatched 1-pass baseline on Metal...", flush=True)
+    print(f"[1/5] Running unpatched 1-pass baseline ({arch})...", flush=True)
     with ManagedLlamaServer(
         server_bin,
         args.unpatched_gguf,
+        arch=arch,
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         unpatched_res = srv.completion(parity_prompt, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
         unpatched_all: dict[str, dict[str, Any]] = {}
         for item in VIETNAMESE_TEST_PROMPTS:
-            prompt_s = _format_gemma_turn_prompt(item["user"])
+            prompt_s = _format_turn_prompt(item["user"], arch)
             unpatched_all[item["id"]] = srv.completion(
                 prompt_s, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42
             )
@@ -518,13 +581,15 @@ def main() -> int:
     # ------------------------------------------------------------------
     # 2. Looped GGUF with --vme-loops 1 AND LLAMA_VME_LOOPS=1
     # ------------------------------------------------------------------
-    print("[2/5] Running Looped GGUF --vme-loops 1 & LLAMA_VME_LOOPS=1 on Metal...", flush=True)
+    print(f"[2/5] Running Looped GGUF --vme-loops 1 & LLAMA_VME_LOOPS=1 ({arch})...", flush=True)
     with ManagedLlamaServer(
         server_bin,
         args.looped_gguf,
+        arch=arch,
         extra_args=["--vme-loops", "1"],
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         loop1_cli_res = srv.completion(parity_prompt, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
         loop1_log_has_active1 = "active_loops = 1" in srv.read_full_log()
@@ -532,9 +597,11 @@ def main() -> int:
     with ManagedLlamaServer(
         server_bin,
         args.looped_gguf,
+        arch=arch,
         env_overrides={"LLAMA_VME_LOOPS": "1"},
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         loop1_env_res = srv.completion(parity_prompt, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
         loop1_env_log_has_active1 = "active_loops = 1" in srv.read_full_log()
@@ -559,15 +626,18 @@ def main() -> int:
     }
 
     # ------------------------------------------------------------------
-    # 3. Step-0 Zero-Init Identity Proof (2-pass with alpha=0.0 on Metal -ub 512)
+    # 3. Step-0 Zero-Init Identity Proof (2-pass with alpha=0.0, -ub 512)
     # ------------------------------------------------------------------
-    print("[3/5] Running Step-0 zero-init identity proof (2-pass, alpha=0.0, Metal -ub 512)...", flush=True)
+    override_kv_arg = f"{arch}.vme.loop_alpha=float:0.0"
+    print(f"[3/5] Running Step-0 zero-init identity proof ({override_kv_arg}, -ub {args.ubatch_size})...", flush=True)
     with ManagedLlamaServer(
         server_bin,
         args.looped_gguf,
-        extra_args=["--vme-loops", "2", "--override-kv", "gemma4.vme.loop_alpha=float:0.0"],
+        arch=arch,
+        extra_args=["--vme-loops", "2", "--override-kv", override_kv_arg],
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         alpha0_res = srv.completion(parity_prompt, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
         alpha0_log = srv.read_full_log()
@@ -577,6 +647,7 @@ def main() -> int:
         alpha0_res.get("completion_probabilities", []),
     )
     report["zero_init_alpha0_identity_test"] = {
+        "override_kv_key": override_kv_arg,
         "active_loops_2_logged": "active_loops = 2" in alpha0_log,
         "alpha_override_0_logged": "alpha = 0.000000" in alpha0_log,
         "exact_text_match_with_1pass": alpha0_res["content"] == unpatched_res["content"],
@@ -585,25 +656,28 @@ def main() -> int:
     }
 
     # ------------------------------------------------------------------
-    # 4. Live 2-Pass Looped Core (real VME-1.0 alpha=0.045, VMERMSNorm) on Metal
+    # 4. Live 2-Pass Looped Core
     # ------------------------------------------------------------------
-    print("[4/5] Running Live 2-pass Looped Core suite (alpha=0.045) on Metal...", flush=True)
+    print(f"[4/5] Running Live 2-pass Looped Core suite ({arch}, alpha={vme_alpha})...", flush=True)
     loop2_prompt_results: list[dict[str, Any]] = []
     pp_speeds_1p: list[float] = []
     tg_speeds_1p: list[float] = []
     pp_speeds_2p: list[float] = []
     tg_speeds_2p: list[float] = []
+    chat_check: dict[str, Any] = {"skipped": True, "cjk_char_count": 0, "repetition_check": {"collapsed": False}}
 
     with ManagedLlamaServer(
         server_bin,
         args.looped_gguf,
+        arch=arch,
         extra_args=["--vme-loops", "2"],
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         loop2_cli_log = srv.read_full_log()
         for item in VIETNAMESE_TEST_PROMPTS:
-            prompt_s = _format_gemma_turn_prompt(item["user"])
+            prompt_s = _format_turn_prompt(item["user"], arch)
             res_2p = srv.completion(prompt_s, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
             res_1p = unpatched_all[item["id"]]
             lp_diff = _compare_top_logprobs(
@@ -644,24 +718,27 @@ def main() -> int:
                 }
             )
 
-        # Verify OpenAI /v1/chat/completions works with embedded VME-1.1 Jinja2 chat_template
-        chat_res = srv.chat_completion(VIETNAMESE_TEST_PROMPTS[0]["user"], max_tokens=128, temperature=0.0, seed=42)
-        chat_text = chat_res["choices"][0]["message"]["content"]
-        chat_check = {
-            "http_ok": True,
-            "finish_reason": chat_res["choices"][0].get("finish_reason"),
-            "cjk_char_count": _count_cjk(chat_text),
-            "repetition_check": _detect_repetition_collapse(chat_text),
-            "output_preview": chat_text[:320],
-        }
+        if not args.skip_chat_check and looped_meta.get("chat_template_present"):
+            chat_res = srv.chat_completion(VIETNAMESE_TEST_PROMPTS[0]["user"], max_tokens=128, temperature=0.0, seed=42)
+            chat_text = chat_res["choices"][0]["message"]["content"]
+            chat_check = {
+                "skipped": False,
+                "http_ok": True,
+                "finish_reason": chat_res["choices"][0].get("finish_reason"),
+                "cjk_char_count": _count_cjk(chat_text),
+                "repetition_check": _detect_repetition_collapse(chat_text),
+                "output_preview": chat_text[:320],
+            }
 
     # Verify LLAMA_VME_LOOPS=2 env var matches --vme-loops 2 identically
     with ManagedLlamaServer(
         server_bin,
         args.looped_gguf,
+        arch=arch,
         env_overrides={"LLAMA_VME_LOOPS": "2"},
         ctx_size=args.ctx_size,
         ubatch_size=args.ubatch_size,
+        n_gpu_layers=args.n_gpu_layers,
     ) as srv:
         loop2_env_res = srv.completion(parity_prompt, n_predict=args.n_predict, n_probs=16, temperature=0.0, seed=42)
         loop2_env_log = srv.read_full_log()
@@ -672,23 +749,45 @@ def main() -> int:
     # ------------------------------------------------------------------
     # 5. Real llama-perplexity check (1-pass vs 2-pass) on Vietnamese text
     # ------------------------------------------------------------------
-    print("[5/5] Running llama-perplexity 1-pass vs 2-pass on Metal...", flush=True)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".txt", delete=False) as tf:
-        tf.write(VIETNAMESE_PPL_CORPUS)
-        corpus_path = Path(tf.name)
-    try:
-        ppl_1p = _run_perplexity(ppl_bin, args.looped_gguf, corpus_path, vme_loops=1, ctx_size=512, chunks=2)
-        ppl_2p = _run_perplexity(ppl_bin, args.looped_gguf, corpus_path, vme_loops=2, ctx_size=512, chunks=2)
-    finally:
-        corpus_path.unlink(missing_ok=True)
+    if args.skip_perplexity:
+        ppl_1p: dict[str, Any] = {"skipped": True, "exit_code": 0, "vme_loops": 1, "ppl": None, "ppl_stderr": None}
+        ppl_2p: dict[str, Any] = {"skipped": True, "exit_code": 0, "vme_loops": 2, "ppl": None, "ppl_stderr": None}
+    else:
+        print(f"[5/5] Running llama-perplexity 1-pass vs 2-pass ({arch})...", flush=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".txt", delete=False) as tf:
+            tf.write(VIETNAMESE_PPL_CORPUS)
+            corpus_path = Path(tf.name)
+        try:
+            ppl_1p = _run_perplexity(
+                ppl_bin,
+                args.looped_gguf,
+                corpus_path,
+                vme_loops=1,
+                ctx_size=512,
+                chunks=2,
+                n_gpu_layers=args.n_gpu_layers,
+            )
+            ppl_2p = _run_perplexity(
+                ppl_bin,
+                args.looped_gguf,
+                corpus_path,
+                vme_loops=2,
+                ctx_size=512,
+                chunks=2,
+                n_gpu_layers=args.n_gpu_layers,
+            )
+        finally:
+            corpus_path.unlink(missing_ok=True)
 
     mean_pp_1p = sum(pp_speeds_1p) / len(pp_speeds_1p) if pp_speeds_1p else 0.0
     mean_tg_1p = sum(tg_speeds_1p) / len(tg_speeds_1p) if tg_speeds_1p else 0.0
     mean_pp_2p = sum(pp_speeds_2p) / len(pp_speeds_2p) if pp_speeds_2p else 0.0
     mean_tg_2p = sum(tg_speeds_2p) / len(tg_speeds_2p) if tg_speeds_2p else 0.0
 
-    all_cjk = sum(r["cjk_char_count"] for r in loop2_prompt_results) + chat_check["cjk_char_count"]
-    any_collapse = any(r["repetition_check"]["collapsed"] for r in loop2_prompt_results) or chat_check["repetition_check"]["collapsed"]
+    all_cjk = sum(r["cjk_char_count"] for r in loop2_prompt_results) + int(chat_check.get("cjk_char_count", 0))
+    any_collapse = any(r["repetition_check"]["collapsed"] for r in loop2_prompt_results) or bool(
+        chat_check.get("repetition_check", {}).get("collapsed", False)
+    )
     lp_shifts = [
         r["pass1_vs_pass2_first_step_logprobs"]["max_abs_logprob_diff"]
         for r in loop2_prompt_results
@@ -699,15 +798,19 @@ def main() -> int:
         "cli_active_loops_2_logged": "active_loops = 2" in loop2_cli_log,
         "env_var_active_loops_2_logged": "active_loops = 2" in loop2_env_log,
         "env_var_matches_cli_flag": loop2_env_matches_cli,
+        "is_zero_init_checkpoint": is_zero_init_ckpt,
         "prompts": loop2_prompt_results,
         "openai_chat_completions_check": chat_check,
         "aggregate_metrics": {
+            "physical_layers": n_phys,
+            "core_layers": n_core,
+            "effective_layers_2pass": effective_layers_2pass,
+            "theoretical_layer_ratio": theoretical_layer_ratio,
             "mean_pp_tok_s_1pass": round(mean_pp_1p, 2),
             "mean_tg_tok_s_1pass": round(mean_tg_1p, 2),
             "mean_pp_tok_s_2pass": round(mean_pp_2p, 2),
             "mean_tg_tok_s_2pass": round(mean_tg_2p, 2),
             "tg_latency_ratio_2pass_over_1pass": round(mean_tg_1p / mean_tg_2p, 3) if mean_tg_2p > 0 else None,
-            "theoretical_layer_ratio_72_over_48": 1.5,
             "total_cjk_chars_2pass": int(all_cjk),
             "any_repetition_collapse_2pass": bool(any_collapse),
             "min_pass1_vs_pass2_max_logprob_shift": round(min(lp_shifts), 6) if lp_shifts else None,
@@ -719,7 +822,7 @@ def main() -> int:
         "pass_1": ppl_1p,
         "pass_2": ppl_2p,
         "abs_ppl_diff": round(abs(ppl_2p["ppl"] - ppl_1p["ppl"]), 4)
-        if (ppl_1p["ppl"] is not None and ppl_2p["ppl"] is not None)
+        if (ppl_1p.get("ppl") is not None and ppl_2p.get("ppl") is not None)
         else None,
     }
 
@@ -741,18 +844,25 @@ def main() -> int:
         and alpha0_lp_diff is not None
         and alpha0_lp_diff <= 1e-4
     )
+    lp_shift_ok = bool(lp_shifts) and (max(lp_shifts) <= 1e-4 if is_zero_init_ckpt else min(lp_shifts) > 1e-4)
+    ppl_ok = (
+        True
+        if args.skip_perplexity
+        else (
+            ppl_1p["exit_code"] == 0
+            and ppl_2p["exit_code"] == 0
+            and ppl_2p["ppl"] is not None
+            and math.isfinite(ppl_2p["ppl"])
+        )
+    )
     two_pass_ok = (
         report["two_pass_live_metal_verification"]["cli_active_loops_2_logged"]
         and report["two_pass_live_metal_verification"]["env_var_active_loops_2_logged"]
         and loop2_env_matches_cli
         and all_cjk == 0
         and not any_collapse
-        and bool(lp_shifts)
-        and min(lp_shifts) > 1e-4
-        and ppl_1p["exit_code"] == 0
-        and ppl_2p["exit_code"] == 0
-        and ppl_2p["ppl"] is not None
-        and math.isfinite(ppl_2p["ppl"])
+        and lp_shift_ok
+        and ppl_ok
     )
     report["verdict"] = {
         "one_pass_exact_parity": one_pass_ok,

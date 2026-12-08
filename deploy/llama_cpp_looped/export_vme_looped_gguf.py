@@ -1,28 +1,32 @@
 #!/usr/bin/env python3
-"""Export / inject VME 12-24-12 Looped Core metadata & transition norm into Gemma-4 GGUF.
+"""Export / inject VME Looped Core metadata & transition norm into Gemma-4 or Mistral-3 GGUF.
+
+Supports both VME architectures natively in the unified `llama.cpp` Looped Core build:
+  - `gemma4`   (VME-1.0 / VME-1.1 12-24-12 Prelude-Core-Coda, 48 physical -> 72 effective layers)
+  - `mistral3` (VME-LTF-Large-1.0 10-20-10 Prelude-Core-Coda, 40 physical -> 60 effective layers)
 
 Supports two workflows:
-  1. Fast lossless injection into an existing Gemma-4 GGUF (Q4_K_M, Mixed-16GB, Q8_0, BF16, F16)
+  1. Fast lossless injection into an existing Gemma-4 or Mistral-3 GGUF (Q4_K_M, Mixed-16GB, Q8_0, BF16, F16)
      streaming all quantized tensors byte-for-byte in O(1) RAM:
        python export_vme_looped_gguf.py \
-           --input-gguf VME-1.0-Q4_K_M.gguf \
+           --input-gguf model-Q4_K_M.gguf \
            --vme-modules /path/to/vme_loop_modules.safetensors \
-           --output-gguf VME-1.0-Q4_K_M-Looped.gguf \
-           --embed-vme11-chat-template
+           --output-gguf model-Q4_K_M-Looped.gguf \
+           --arch auto
 
   2. End-to-end HF -> GGUF conversion via `llama.cpp/convert_hf_to_gguf.py`, followed by
      VME looped metadata + `vme.loop_norm.weight` injection:
        python export_vme_looped_gguf.py \
-           --from-hf /path/to/vme-1.0-bf16 \
+           --from-hf /path/to/hf-checkpoint \
            --llama-cpp-dir /path/to/llama.cpp \
            --outtype bf16 \
-           --output-gguf VME-1.0-bf16-Looped.gguf \
-           --embed-vme11-chat-template
+           --output-gguf model-bf16-Looped.gguf \
+           --arch auto
 
 Injected GGUF keys (100% backward compatible when absent):
-  - `gemma4.vme.loop_start`  (uint32, default 12)
-  - `gemma4.vme.loop_end`    (uint32, default 36)
-  - `gemma4.vme.loop_alpha`  (float32, trained scalar gate alpha)
+  - `{arch}.vme.loop_start`  (uint32; default 12 for gemma4, 10 for mistral3)
+  - `{arch}.vme.loop_end`    (uint32; default 36 for gemma4, 30 for mistral3)
+  - `{arch}.vme.loop_alpha`  (float32, trained scalar gate alpha)
   - `tokenizer.chat_template` (optional UTF-8 Jinja2 template string)
 
 Injected GGUF tensor:
@@ -41,6 +45,13 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+SUPPORTED_ARCHES: tuple[str, ...] = ("gemma4", "mistral3")
+
+DEFAULT_LOOP_BOUNDS_BY_ARCH: dict[str, tuple[int, int]] = {
+    "gemma4": (12, 36),   # 12-24-12 Prelude-Core-Coda (48 physical layers)
+    "mistral3": (10, 30), # 10-20-10 Prelude-Core-Coda (40 physical layers)
+}
 
 
 def _import_gguf(llama_cpp_dir: Path | None) -> Any:
@@ -72,9 +83,11 @@ def load_vme_loop_modules(
 
     loop_meta: dict[str, Any] = {}
     if loop_config_path is None:
-        sibling_cfg = modules_path.parent / "vme_loop_config.json"
-        if sibling_cfg.is_file():
-            loop_config_path = sibling_cfg
+        for cfg_name in ("vme_loop_config.json", "vme_looped_dense_config.json"):
+            sibling_cfg = modules_path.parent / cfg_name
+            if sibling_cfg.is_file():
+                loop_config_path = sibling_cfg
+                break
     if loop_config_path is not None and loop_config_path.is_file():
         loop_meta = json.loads(loop_config_path.read_text(encoding="utf-8"))
 
@@ -85,6 +98,8 @@ def load_vme_loop_modules(
         state = safetensors_load_file(str(modules_path), device="cpu")
         alpha_t = state.get("loop_alpha")
         norm_t = state.get("loop_transition_norm.weight")
+        if norm_t is None:
+            norm_t = state.get("vme.loop_norm.weight")
         if alpha_t is None or norm_t is None:
             raise KeyError(
                 f"Expected `loop_alpha` and `loop_transition_norm.weight` in {modules_path}; "
@@ -100,18 +115,24 @@ def load_vme_loop_modules(
     if not isinstance(payload, dict):
         raise TypeError(f"Unexpected payload type in {modules_path}: {type(payload).__name__}")
 
+    if "state_dict" in payload and isinstance(payload["state_dict"], dict) and "loop_alpha" not in payload:
+        payload = payload["state_dict"]
+
     alpha_t = payload.get("loop_alpha")
     if alpha_t is None:
-        raise KeyError(f"Missing `loop_alpha` in {modules_path}")
+        raise KeyError(f"Missing `loop_alpha` in {modules_path}; found keys: {sorted(payload.keys())}")
     loop_alpha = float(alpha_t.float().reshape(-1)[0].item())
 
     if "loop_transition_norm.weight" in payload:
         norm_t = payload["loop_transition_norm.weight"]
+    elif "vme.loop_norm.weight" in payload:
+        norm_t = payload["vme.loop_norm.weight"]
     elif "loop_transition_norm" in payload and isinstance(payload["loop_transition_norm"], dict):
         norm_t = payload["loop_transition_norm"]["weight"]
     else:
         raise KeyError(
-            f"Missing `loop_transition_norm.weight` (or `loop_transition_norm['weight']`) in {modules_path}"
+            f"Missing `loop_transition_norm.weight` (or `loop_transition_norm['weight']`) in {modules_path}; "
+            f"found keys: {sorted(payload.keys())}"
         )
 
     norm_w = norm_t.detach().cpu().float().contiguous().numpy().astype(np.float32, copy=False)
@@ -143,10 +164,11 @@ def inject_vme_loop_into_gguf(
     input_gguf: Path,
     output_gguf: Path,
     *,
-    loop_start: int,
-    loop_end: int,
+    loop_start: int | None = None,
+    loop_end: int | None = None,
     loop_alpha: float,
     loop_norm_weight: np.ndarray,
+    expected_arch: str = "auto",
     chat_template: str | None = None,
     llama_cpp_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -154,6 +176,10 @@ def inject_vme_loop_into_gguf(
     t0 = time.perf_counter()
     gguf = _import_gguf(llama_cpp_dir)
 
+    if expected_arch not in ("auto", *SUPPORTED_ARCHES):
+        raise ValueError(
+            f"Unsupported `--arch` value {expected_arch!r}; expected one of ('auto', {', '.join(repr(a) for a in SUPPORTED_ARCHES)})"
+        )
     if not input_gguf.is_file():
         raise FileNotFoundError(f"Input GGUF not found: {input_gguf}")
     if input_gguf.resolve() == output_gguf.resolve():
@@ -165,8 +191,18 @@ def inject_vme_loop_into_gguf(
     if arch_field is None:
         raise ValueError(f"Input GGUF {input_gguf} is missing `general.architecture`")
     arch = str(arch_field.contents())
-    if arch != "gemma4":
-        raise ValueError(f"Expected `general.architecture == 'gemma4'`, got {arch!r}")
+    if expected_arch == "auto":
+        if arch not in SUPPORTED_ARCHES:
+            raise ValueError(
+                f"Unsupported GGUF `general.architecture == {arch!r}`; "
+                f"supported VME looped architectures: {SUPPORTED_ARCHES}"
+            )
+    elif arch != expected_arch:
+        raise ValueError(f"Expected `general.architecture == {expected_arch!r}`, got {arch!r}")
+
+    default_start, default_end = DEFAULT_LOOP_BOUNDS_BY_ARCH[arch]
+    eff_loop_start = default_start if loop_start is None else int(loop_start)
+    eff_loop_end = default_end if loop_end is None else int(loop_end)
 
     block_count = int(reader.get_field(f"{arch}.block_count").contents())
     n_embd = int(reader.get_field(f"{arch}.embedding_length").contents())
@@ -174,16 +210,16 @@ def inject_vme_loop_into_gguf(
     n_shared_kv = int(shared_kv_field.contents()) if shared_kv_field is not None else 0
     n_kv_from_start = block_count - n_shared_kv
 
-    if not (0 <= loop_start < loop_end <= n_kv_from_start):
+    if not (0 <= eff_loop_start < eff_loop_end <= n_kv_from_start):
         raise ValueError(
-            f"Invalid VME loop range [{loop_start}, {loop_end}) for block_count={block_count}, "
-            f"shared_kv_layers={n_shared_kv} (n_kv_from_start={n_kv_from_start})."
+            f"Invalid VME loop range [{eff_loop_start}, {eff_loop_end}) for arch={arch!r}, "
+            f"block_count={block_count}, shared_kv_layers={n_shared_kv} (n_kv_from_start={n_kv_from_start})."
         )
 
     norm_f32 = np.ascontiguousarray(loop_norm_weight, dtype=np.float32).reshape(-1)
     if norm_f32.shape != (n_embd,):
         raise ValueError(
-            f"vme.loop_norm.weight shape mismatch: expected ({n_embd},), got {norm_f32.shape}"
+            f"vme.loop_norm.weight shape mismatch for arch={arch!r}: expected ({n_embd},), got {norm_f32.shape}"
         )
 
     alignment_field = reader.get_field("general.alignment")
@@ -220,8 +256,8 @@ def inject_vme_loop_into_gguf(
         copied_kv += 1
 
     # 2. Inject VME Looped Core metadata keys
-    writer.add_uint32(f"{arch}.vme.loop_start", int(loop_start))
-    writer.add_uint32(f"{arch}.vme.loop_end", int(loop_end))
+    writer.add_uint32(f"{arch}.vme.loop_start", eff_loop_start)
+    writer.add_uint32(f"{arch}.vme.loop_end", eff_loop_end)
     writer.add_float32(f"{arch}.vme.loop_alpha", float(loop_alpha))
 
     if chat_template is not None:
@@ -284,8 +320,8 @@ def inject_vme_loop_into_gguf(
         "block_count": block_count,
         "n_embd": n_embd,
         "n_shared_kv_layers": n_shared_kv,
-        "vme_loop_start": int(loop_start),
-        "vme_loop_end": int(loop_end),
+        "vme_loop_start": eff_loop_start,
+        "vme_loop_end": eff_loop_end,
         "vme_loop_alpha": float(loop_alpha),
         "vme_loop_tanh_alpha": float(np.tanh(loop_alpha)),
         "vme_loop_norm_min": float(norm_f32.min()),
@@ -323,27 +359,49 @@ def _convert_hf_to_base_gguf(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Inject VME 12-24-12 Looped Core metadata & vme.loop_norm.weight into a Gemma-4 GGUF."
+        description="Inject VME Looped Core metadata & vme.loop_norm.weight into a Gemma-4 or Mistral-3 GGUF."
     )
     src_group = parser.add_mutually_exclusive_group(required=True)
-    src_group.add_argument("--input-gguf", type=Path, help="Existing Gemma-4 GGUF to inject into.")
+    src_group.add_argument("--input-gguf", type=Path, help="Existing Gemma-4 or Mistral-3 GGUF to inject into.")
     src_group.add_argument("--from-hf", type=Path, help="HF checkpoint dir to convert first via convert_hf_to_gguf.py.")
 
     parser.add_argument("--output-gguf", type=Path, required=True, help="Output VME Looped GGUF path.")
+    parser.add_argument(
+        "--arch",
+        type=str,
+        choices=("auto", *SUPPORTED_ARCHES),
+        default="auto",
+        help="Target GGUF architecture (`auto` reads `general.architecture` and validates gemma4|mistral3).",
+    )
     parser.add_argument(
         "--vme-modules",
         type=Path,
         default=None,
         help="Path to `vme_loop_modules.safetensors` or `vme_loop_modules.pt` (auto-detected if --from-hf is set).",
     )
-    parser.add_argument("--loop-config", type=Path, default=None, help="Optional `vme_loop_config.json` path.")
-    parser.add_argument("--loop-start", type=int, default=None, help="Core loop start layer index (default from config or 12).")
-    parser.add_argument("--loop-end", type=int, default=None, help="Core loop end layer index (default from config or 36).")
+    parser.add_argument(
+        "--loop-config",
+        type=Path,
+        default=None,
+        help="Optional `vme_loop_config.json` or `vme_looped_dense_config.json` path.",
+    )
+    parser.add_argument(
+        "--loop-start",
+        type=int,
+        default=None,
+        help="Core loop start layer index (default from config, or 12 for gemma4 / 10 for mistral3).",
+    )
+    parser.add_argument(
+        "--loop-end",
+        type=int,
+        default=None,
+        help="Core loop end layer index (default from config, or 36 for gemma4 / 30 for mistral3).",
+    )
     parser.add_argument(
         "--alpha-override",
         type=float,
         default=None,
-        help="Optional float32 override for `gemma4.vme.loop_alpha` (e.g. 0.0 for Step-0 identity parity testing).",
+        help="Optional float32 override for `{arch}.vme.loop_alpha` (e.g. 0.0 for Step-0 identity parity testing).",
     )
     parser.add_argument(
         "--llama-cpp-dir",
@@ -359,7 +417,7 @@ def parse_args() -> argparse.Namespace:
     tpl_group.add_argument(
         "--embed-vme11-chat-template",
         action="store_true",
-        help="Embed canonical VME-1.1 Gemma-4 Jinja2 template from architecture/prompt_format.py.",
+        help="Embed canonical VME-1.1 Gemma-4 Jinja2 template from architecture/prompt_format.py (gemma4 only).",
     )
     return parser.parse_args()
 
@@ -381,13 +439,20 @@ def main() -> int:
     if args.alpha_override is not None:
         loop_alpha = float(args.alpha_override)
 
-    prelude = int(loop_meta.get("prelude_layers", 12))
-    core = int(loop_meta.get("core_layers", 24))
-    loop_start = args.loop_start if args.loop_start is not None else prelude
-    loop_end = args.loop_end if args.loop_end is not None else (prelude + core)
+    cfg_start: int | None = None
+    cfg_end: int | None = None
+    if "prelude_layers" in loop_meta and "core_layers" in loop_meta:
+        cfg_start = int(loop_meta["prelude_layers"])
+        cfg_end = cfg_start + int(loop_meta["core_layers"])
+    loop_start = args.loop_start if args.loop_start is not None else cfg_start
+    loop_end = args.loop_end if args.loop_end is not None else cfg_end
 
     chat_template: str | None = None
     if args.embed_vme11_chat_template:
+        if args.arch == "mistral3":
+            raise ValueError(
+                "`--embed-vme11-chat-template` is Gemma-4 specific; omit it or pass `--chat-template-file` for mistral3."
+            )
         chat_template = resolve_vme11_chat_template()
     elif args.chat_template_file is not None:
         chat_template = args.chat_template_file.read_text(encoding="utf-8")
@@ -410,6 +475,7 @@ def main() -> int:
                 loop_end=loop_end,
                 loop_alpha=loop_alpha,
                 loop_norm_weight=norm_w,
+                expected_arch=args.arch,
                 chat_template=chat_template,
                 llama_cpp_dir=args.llama_cpp_dir,
             )
@@ -421,8 +487,14 @@ def main() -> int:
             loop_end=loop_end,
             loop_alpha=loop_alpha,
             loop_norm_weight=norm_w,
+            expected_arch=args.arch,
             chat_template=chat_template,
             llama_cpp_dir=args.llama_cpp_dir,
+        )
+
+    if args.embed_vme11_chat_template and summary["arch"] != "gemma4":
+        raise ValueError(
+            f"`--embed-vme11-chat-template` was used with detected arch={summary['arch']!r}; expected 'gemma4'."
         )
 
     print(json.dumps(summary, indent=2, ensure_ascii=False))
