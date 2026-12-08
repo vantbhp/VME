@@ -1467,6 +1467,73 @@ def _patch_transformers_nemotron_compat() -> None:
         pass
 
 
+def _install_nemotron_omni_text_dispatch(base: torch.nn.Module) -> None:
+    """Allow InternVL-style Nemotron-3-Nano-Omni to run both text-only and vision batches cleanly."""
+    if not (hasattr(base, "language_model") and hasattr(base, "extract_feature")):
+        return
+    import types
+
+    orig_forward = base.forward
+    orig_generate = getattr(base, "generate", None)
+
+    def _safe_forward(self: Any, *args: Any, **kwargs: Any) -> Any:
+        pv = kwargs.get("pixel_values", None)
+        if pv is None:
+            lm_kwargs = {
+                k: v
+                for k, v in kwargs.items()
+                if k
+                in {
+                    "input_ids",
+                    "attention_mask",
+                    "position_ids",
+                    "past_key_values",
+                    "labels",
+                    "inputs_embeds",
+                    "use_cache",
+                    "output_attentions",
+                    "output_hidden_states",
+                    "return_dict",
+                    "cache_position",
+                }
+            }
+            return self.language_model(*args, **lm_kwargs)
+        clean_kw = {
+            k: v
+            for k, v in kwargs.items()
+            if k
+            in {
+                "pixel_values",
+                "input_ids",
+                "attention_mask",
+                "position_ids",
+                "image_flags",
+                "past_key_values",
+                "labels",
+                "inputs_embeds",
+                "use_cache",
+                "output_attentions",
+                "output_hidden_states",
+                "return_dict",
+            }
+        }
+        if clean_kw.get("image_flags") is None and isinstance(pv, torch.Tensor):
+            clean_kw["image_flags"] = torch.ones((pv.shape[0], 1), dtype=torch.long, device=pv.device)
+        return orig_forward(*args, **clean_kw)
+
+    base.forward = types.MethodType(_safe_forward, base)  # type: ignore[method-assign]
+
+    if orig_generate is not None and hasattr(base.language_model, "generate"):
+
+        def _safe_generate(self: Any, *args: Any, **kwargs: Any) -> Any:
+            if kwargs.get("pixel_values") is None:
+                gen_kw = {k: v for k, v in kwargs.items() if k not in {"pixel_values", "image_flags", "num_patches"}}
+                return self.language_model.generate(*args, **gen_kw)
+            return orig_generate(*args, **kwargs)
+
+        base.generate = types.MethodType(_safe_generate, base)  # type: ignore[method-assign]
+
+
 def _load_backbone_for_contender(
     contender: str,
     cfg: dict[str, Any],
@@ -1540,6 +1607,7 @@ def _load_backbone_for_contender(
                 pass
 
     if contender == "vme_a3b_large":
+        _install_nemotron_omni_text_dispatch(base)
         _enforce_mamba_fp32_state(base)
 
     if attach_lora:
