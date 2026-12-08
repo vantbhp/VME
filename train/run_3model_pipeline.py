@@ -1456,13 +1456,28 @@ def run_stage4_export_and_quant(
 
 
 def _patch_transformers_nemotron_compat() -> None:
-    """Shim `transformers.integrations.use_kernel_func_from_hub` & `use_kernelized_func` for transformers >= 5.27."""
+    """Shim `transformers` >= 5.27 API renames needed by NVIDIA Nemotron-3-Nano-Omni remote code."""
     try:
         import transformers.integrations as ti
 
         if not hasattr(ti, "use_kernel_func_from_hub"):
             setattr(ti, "use_kernel_func_from_hub", lambda *a, **kw: (lambda fn: fn))
             setattr(ti, "use_kernelized_func", lambda *a, **kw: (lambda fn: fn))
+    except Exception:
+        pass
+    try:
+        import transformers.masking_utils as mu
+
+        orig_ccm = getattr(mu, "create_causal_mask", None)
+        if orig_ccm is not None and not getattr(orig_ccm, "_vme_compat_wrapped", False):
+
+            def _compat_ccm(*args: Any, **kwargs: Any) -> Any:
+                if "input_embeds" in kwargs and "inputs_embeds" not in kwargs:
+                    kwargs["inputs_embeds"] = kwargs.pop("input_embeds")
+                return orig_ccm(*args, **kwargs)
+
+            _compat_ccm._vme_compat_wrapped = True  # type: ignore[attr-defined]
+            mu.create_causal_mask = _compat_ccm  # type: ignore[assignment]
     except Exception:
         pass
 
