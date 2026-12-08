@@ -171,7 +171,7 @@ class VMEMultimodalCollator:
 
         # Native Hugging Face chat template (Mistral3/Magistral & Nemotron-3 Omni)
         sys_txt = build_system_instruction(
-            system_prompt=item.get("system_prompt"),
+            custom_system=item.get("system_prompt"),
             output_mode=out_mode,
             lock_core_policy=True,
         )
