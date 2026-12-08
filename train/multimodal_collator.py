@@ -157,7 +157,16 @@ class VMEMultimodalCollator:
         out_mode = item.get("output_mode", "tutor")
 
         if self.template_style == "gemma4_native":
-            user_prompt = f"<image>\n{prompt}" if (has_image and "<image>" not in prompt) else prompt
+            img_tok = str(getattr(self.processor, "image_token", None) or "<|image|>")
+            if has_image:
+                if "<image>" in prompt and img_tok != "<image>":
+                    user_prompt = prompt.replace("<image>", img_tok)
+                elif img_tok not in prompt:
+                    user_prompt = f"{img_tok}\n{prompt}"
+                else:
+                    user_prompt = prompt
+            else:
+                user_prompt = prompt
             prefix = format_gemma4_native_prompt(
                 user_prompt,
                 system_prompt=item.get("system_prompt"),

@@ -57,9 +57,9 @@ training:
   final_model_dir: /opt/dlami/nvme/checkpoints/vme-1.1-stage1-sft
   num_train_epochs: 1
   max_steps: 1200
-  per_device_train_batch_size: 4
-  per_device_eval_batch_size: 4
-  gradient_accumulation_steps: 4
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8
   dataloader_num_workers: 8
   pin_memory: true
   learning_rate: 1.5e-5
