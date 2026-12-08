@@ -518,14 +518,37 @@ def _resolve_stop_token_ids(tokenizer: Any) -> tuple[int | None, int, set[int]]:
     if eos_id is not None:
         stop_ids.add(int(eos_id))
     if hasattr(tokenizer, "convert_tokens_to_ids"):
-        try:
-            eot = tokenizer.convert_tokens_to_ids(VME11_END_TURN)
-            unk_id = getattr(tokenizer, "unk_token_id", None)
-            if isinstance(eot, int) and eot >= 0 and eot != unk_id:
-                stop_ids.add(eot)
-        except Exception:
-            pass
+        unk_id = getattr(tokenizer, "unk_token_id", None)
+        for tok_str in (VME11_END_TURN, "<turn|>", "<|eot_id|>"):
+            try:
+                eot = tokenizer.convert_tokens_to_ids(tok_str)
+                if isinstance(eot, int) and eot >= 0 and eot != unk_id:
+                    stop_ids.add(eot)
+            except Exception:
+                pass
     return eos_id, int(pad_id), stop_ids
+
+
+def _resolve_stop_sequences(tokenizer: Any) -> list[list[int]]:
+    """Resolve multi-token stop sequences (e.g. `<end_of_turn>` tokenized into subwords on Gemma-4)."""
+    seqs: list[list[int]] = []
+    if hasattr(tokenizer, "encode"):
+        for s in (VME11_END_TURN, "<end_of_turn>"):
+            try:
+                ids = [int(x) for x in tokenizer.encode(s, add_special_tokens=False)]
+                if len(ids) >= 2 and ids not in seqs:
+                    seqs.append(ids)
+            except Exception:
+                pass
+    return seqs
+
+
+def _ends_with_stop_seq(gen_toks: list[int], stop_seqs: list[list[int]]) -> bool:
+    for seq in stop_seqs:
+        n = len(seq)
+        if len(gen_toks) >= n and gen_toks[-n:] == seq:
+            return True
+    return False
 
 
 @torch.no_grad()
@@ -541,6 +564,7 @@ def sample_pass1_baseline(
     enc = tokenizer(prompt_text, return_tensors="pt")
     cur_ids = enc["input_ids"].to(device)
     _, _, stop_ids = _resolve_stop_token_ids(tokenizer)
+    stop_seqs = _resolve_stop_sequences(tokenizer)
 
     model.eval()
     past_kv = model.create_kv_cache() if hasattr(model, "create_kv_cache") else None
@@ -559,7 +583,7 @@ def sample_pass1_baseline(
         tok_val = int(next_tok.item())
         gen_toks.append(tok_val)
         cur_ids = torch.cat([cur_ids, next_tok], dim=-1)
-        if tok_val in stop_ids:
+        if tok_val in stop_ids or _ends_with_stop_seq(gen_toks, stop_seqs):
             break
 
     del past_kv
@@ -584,6 +608,7 @@ def sample_rollouts_2pass(
     prompt_ids = enc["input_ids"].to(device)
     prompt_len = int(prompt_ids.shape[1])
     _, pad_id, stop_ids = _resolve_stop_token_ids(tokenizer)
+    stop_seqs = _resolve_stop_sequences(tokenizer)
     batch_size = max(1, int(num_generations))
 
     model.eval()
@@ -626,7 +651,7 @@ def sample_rollouts_2pass(
         for b_idx, tok_val in enumerate(tok_list):
             if not bool(finished[b_idx].item()):
                 generated_per_seq[b_idx].append(int(tok_val))
-                if int(tok_val) in stop_ids:
+                if int(tok_val) in stop_ids or _ends_with_stop_seq(generated_per_seq[b_idx], stop_seqs):
                     finished[b_idx] = True
 
         cur_ids = torch.cat([cur_ids, next_tokens], dim=-1)
