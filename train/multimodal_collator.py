@@ -237,22 +237,41 @@ class VMEMultimodalCollator:
             full_texts.append(full)
 
         if has_any_image and len(images) == len(batch):
-            # Pure multimodal batch -> single vectorized AutoProcessor call with pixel_values
-            enc = self.processor(
-                text=full_texts,
-                images=images,
-                padding=True,
-                truncation=True,
-                max_length=self.max_seq_length,
-                return_tensors="pt",
-            )
-            pref_enc = self.processor(
-                text=prefixes,
-                images=images,
-                padding=False,
-                truncation=True,
-                max_length=self.max_seq_length,
-            )
+            # Pure multimodal batch -> single vectorized AutoProcessor call with pixel_values.
+            # Transformers >= 5.x (e.g. gemma4_unified) expects nested `[[img], [img]]` per sample.
+            nested_images = [[im] for im in images]
+            try:
+                enc = self.processor(
+                    text=full_texts,
+                    images=nested_images,
+                    padding=True,
+                    truncation=True,
+                    max_length=self.max_seq_length,
+                    return_tensors="pt",
+                )
+                pref_enc = self.processor(
+                    text=prefixes,
+                    images=nested_images,
+                    padding=False,
+                    truncation=True,
+                    max_length=self.max_seq_length,
+                )
+            except Exception:
+                enc = self.processor(
+                    text=full_texts,
+                    images=images,
+                    padding=True,
+                    truncation=True,
+                    max_length=self.max_seq_length,
+                    return_tensors="pt",
+                )
+                pref_enc = self.processor(
+                    text=prefixes,
+                    images=images,
+                    padding=False,
+                    truncation=True,
+                    max_length=self.max_seq_length,
+                )
             labels = enc["input_ids"].clone()
             labels[enc["attention_mask"] == 0] = -100
             for i, p_ids in enumerate(pref_enc["input_ids"]):
