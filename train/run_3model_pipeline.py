@@ -562,7 +562,17 @@ def run_generic_multimodal_sft(
             attention_mask = batch["attention_mask"].to(device, non_blocking=True)
             labels = batch["labels"].to(device, non_blocking=True)
             extra: dict[str, Any] = {}
-            for vk in ("pixel_values", "image_sizes", "token_type_ids", "image_grid_thw"):
+            for vk in (
+                "pixel_values",
+                "image_position_ids",
+                "pixel_position_ids",
+                "mm_token_type_ids",
+                "image_sizes",
+                "token_type_ids",
+                "image_grid_thw",
+                "image_flags",
+                "pixel_attention_mask",
+            ):
                 if vk in batch and batch[vk] is not None:
                     v = batch[vk]
                     extra[vk] = v.to(device, non_blocking=True) if isinstance(v, torch.Tensor) else v
