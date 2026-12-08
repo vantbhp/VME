@@ -25,6 +25,9 @@ data/sgk_pdfs/
 data/sgk_rag/
 data/vme11/
 data/vme11_vision_train/
+data/vme11_antigravity_*/
+data/vme11_gemini_*/
+data/vme11_social_*/
 data/vme11_legal_rag/*
 !data/vme11_legal_rag/provenance_manifest.json
 data/*.jsonl
@@ -59,6 +62,7 @@ outputs/*
 !outputs/vme11_looped_gguf_parity.json
 !outputs/vme11_sft_guardrail_audit.json
 !outputs/vme11_rpo_guardrail_audit.json
+!outputs/vme11_hygiene_audit.json
 !outputs/figures/
 outputs/figures/*
 !outputs/figures/*.svg

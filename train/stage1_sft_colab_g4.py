@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
+import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 
 from architecture.modeling_vme_loop import (
@@ -33,6 +34,10 @@ from architecture.modeling_vme_loop import (
     SyntheticGemma4ForConditionalGeneration,
     VME1LoopConfig,
     VME1LoopForConditionalGeneration,
+)
+from architecture.prompt_format import (
+    VME11_END_TURN,
+    format_gemma4_native_prompt,
 )
 from data_factory.sovereignty_guardrail import validate_jsonl_dataset
 from train.colab_utils import (
@@ -48,10 +53,51 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("vme.stage1_sft")
 
 
-class SFTJsonlDataset(Dataset):
-    """Tokenizes prompt/response pairs from JSONL masking prompt tokens with -100."""
+def compute_sample_normalized_sft_loss(
+    logits: torch.Tensor,
+    labels: torch.Tensor,
+    *,
+    ignore_index: int = -100,
+) -> torch.Tensor:
+    """Sample-Normalized SFT Loss (VAI-1.3 Eq. 11 / Nemotron 3 Super).
 
-    def __init__(self, jsonl_path: str | Path, tokenizer: Any, max_seq_length: int = 4096) -> None:
+    Normalizes cross-entropy by each conversation's supervised assistant token count |O_c|
+    before averaging across the batch, preventing long traces from dominating short ones.
+    """
+    shift_logits = logits[..., :-1, :].contiguous()
+    shift_labels = labels[..., 1:].contiguous()
+    bsz, seq_len, vocab = shift_logits.shape
+    token_losses = F.cross_entropy(
+        shift_logits.view(-1, vocab).float(),
+        shift_labels.view(-1),
+        ignore_index=ignore_index,
+        reduction="none",
+    ).view(bsz, seq_len)
+
+    valid_mask = (shift_labels != ignore_index).float()
+    per_sample_tokens = valid_mask.sum(dim=-1)
+    has_tokens = per_sample_tokens > 0
+    if not bool(has_tokens.any().item()):
+        return (shift_logits.sum() * 0.0)
+    per_sample_loss = (token_losses * valid_mask).sum(dim=-1)[has_tokens] / per_sample_tokens[has_tokens]
+    return per_sample_loss.mean()
+
+
+class SFTJsonlDataset(Dataset):
+    """Tokenizes prompt/response pairs from JSONL masking prompt tokens with -100.
+
+    Supports both VME-1.1 Gemma-4 native `<start_of_turn>`/`<end_of_turn>` formatting
+    (with StruQ `<untrusted_rag_context>` fencing) and legacy VME-1.0 markdown formatting.
+    """
+
+    def __init__(
+        self,
+        jsonl_path: str | Path,
+        tokenizer: Any,
+        max_seq_length: int = 4096,
+        *,
+        use_gemma4_native: bool = False,
+    ) -> None:
         self.samples: list[dict[str, Any]] = []
         with Path(jsonl_path).open("r", encoding="utf-8") as fh:
             for line in fh:
@@ -59,6 +105,7 @@ class SFTJsonlDataset(Dataset):
                     self.samples.append(json.loads(line))
         self.tokenizer = tokenizer
         self.max_seq_length = max_seq_length
+        self.use_gemma4_native = use_gemma4_native
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -68,23 +115,40 @@ class SFTJsonlDataset(Dataset):
         prompt = str(rec.get("prompt", rec.get("instruction", "")))
         response = str(rec.get("response", rec.get("output", "")))
         rag_ctx = str(rec.get("rag_context", "")).strip()
+        output_mode = "json_rubric" if str(rec.get("output_mode", "tutor")).lower() == "json_rubric" else "tutor"
 
-        prefix = f"### Ngữ cảnh SGK:\n{rag_ctx}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n" if rag_ctx else f"### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
-        full_text = prefix + response + (self.tokenizer.eos_token or "")
+        if self.use_gemma4_native:
+            prefix = format_gemma4_native_prompt(
+                prompt,
+                system_prompt=rec.get("system_prompt"),
+                rag_context=rag_ctx or None,
+                output_mode=output_mode,
+                add_generation_prompt=True,
+                lock_core_policy=True,
+            )
+            full_text = f"{prefix}{response}{VME11_END_TURN}\n"
+        else:
+            prefix = (
+                f"### Ngữ cảnh SGK:\n{rag_ctx}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
+                if rag_ctx
+                else f"### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
+            )
+            full_text = prefix + response + (self.tokenizer.eos_token or "")
 
-        prefix_ids = self.tokenizer(prefix, add_special_tokens=True)["input_ids"]
+        prefix_ids = self.tokenizer(prefix, add_special_tokens=not self.use_gemma4_native)["input_ids"]
         encoded = self.tokenizer(
             full_text,
             truncation=True,
             max_length=self.max_seq_length,
             padding=False,
+            add_special_tokens=not self.use_gemma4_native,
             return_tensors="pt",
         )
         input_ids = encoded["input_ids"].squeeze(0)
         attention_mask = encoded["attention_mask"].squeeze(0)
         labels = input_ids.clone()
 
-        # Mask prompt prefix from loss
+        # Mask prompt prefix from loss (assistant-only loss masking)
         prompt_len = min(len(prefix_ids), input_ids.numel())
         labels[:prompt_len] = -100
         return {
@@ -219,6 +283,7 @@ def run_two_phase_sft_loop(
     if bool(tr_cfg.get("gradient_checkpointing", False)):
         model.gradient_checkpointing_enable(tr_cfg.get("gradient_checkpointing_kwargs"))
 
+    use_sample_norm_loss = bool(tr_cfg.get("sample_normalized_loss", False))
     model.train()
     losses: list[float] = []
     phase_transitions: list[dict[str, Any]] = []
@@ -236,17 +301,28 @@ def run_two_phase_sft_loop(
             input_ids = batch["input_ids"].to(device, non_blocking=True)
             attention_mask = batch["attention_mask"].to(device, non_blocking=True)
             labels = batch["labels"].to(device, non_blocking=True)
+            extra_vision_kwargs: dict[str, Any] = {}
+            for vk in ("pixel_values", "image_sizes", "token_type_ids", "image_grid_thw"):
+                if vk in batch and batch[vk] is not None:
+                    v = batch[vk]
+                    extra_vision_kwargs[vk] = v.to(device, non_blocking=True) if isinstance(v, torch.Tensor) else v
 
             out = model(
                 input_ids=input_ids,
                 attention_mask=attention_mask,
-                labels=labels,
+                labels=None if use_sample_norm_loss else labels,
                 use_cache=False,
                 num_loops=int(cfg["model"].get("num_loops", 2)),
+                **extra_vision_kwargs,
             )
-            assert out.loss is not None
-            accum_loss += float(out.loss.detach().cpu().item())
-            loss = out.loss / grad_accum
+            raw_loss = (
+                compute_sample_normalized_sft_loss(out.logits, labels)
+                if use_sample_norm_loss
+                else out.loss
+            )
+            assert raw_loss is not None
+            accum_loss += float(raw_loss.detach().cpu().item())
+            loss = raw_loss / grad_accum
             loss.backward()
             micro_step += 1
 
@@ -444,19 +520,52 @@ def main() -> int:
             torch_dtype=torch.bfloat16 if cfg["training"].get("bf16", True) else torch.float32,
             attn_implementation=str(m_cfg.get("attn_implementation", "sdpa")),
         )
-        dataset = SFTJsonlDataset(
-            data_cfg["train_file"],
-            tokenizer=tokenizer,
-            max_seq_length=int(data_cfg.get("max_seq_length", 4096)),
-        )
-        dataloader = DataLoader(
-            dataset,
-            batch_size=int(cfg["training"].get("per_device_train_batch_size", 2)),
-            shuffle=True,
-            num_workers=int(cfg["training"].get("dataloader_num_workers", 4)),
-            pin_memory=bool(cfg["training"].get("pin_memory", torch.cuda.is_available())),
-            collate_fn=make_dynamic_pad_collate(int(tokenizer.pad_token_id or 0)),
-        )
+        if bool(data_cfg.get("vision_enabled", False)):
+            from transformers import AutoProcessor
+            from train.multimodal_collator import (
+                ModalityGroupedBatchSampler,
+                MultimodalSFTDataset,
+                VMEMultimodalCollator,
+            )
+
+            try:
+                processor = AutoProcessor.from_pretrained(loop_cfg.base_model_id)
+            except Exception:
+                processor = tokenizer
+            mm_dataset = MultimodalSFTDataset(data_cfg["train_file"])
+            sampler = ModalityGroupedBatchSampler(
+                mm_dataset,
+                batch_size=int(cfg["training"].get("per_device_train_batch_size", 2)),
+                shuffle=True,
+                seed=int(cfg["training"].get("seed", 42)),
+            )
+            collator = VMEMultimodalCollator(
+                processor,
+                max_seq_length=int(data_cfg.get("max_seq_length", 4096)),
+                template_style="gemma4_native" if bool(data_cfg.get("use_gemma4_native", True)) else "native_hf",
+            )
+            dataloader = DataLoader(
+                mm_dataset,
+                batch_sampler=sampler,
+                num_workers=int(cfg["training"].get("dataloader_num_workers", 4)),
+                pin_memory=bool(cfg["training"].get("pin_memory", torch.cuda.is_available())),
+                collate_fn=collator,
+            )
+        else:
+            dataset = SFTJsonlDataset(
+                data_cfg["train_file"],
+                tokenizer=tokenizer,
+                max_seq_length=int(data_cfg.get("max_seq_length", 4096)),
+                use_gemma4_native=bool(data_cfg.get("use_gemma4_native", False)),
+            )
+            dataloader = DataLoader(
+                dataset,
+                batch_size=int(cfg["training"].get("per_device_train_batch_size", 2)),
+                shuffle=True,
+                num_workers=int(cfg["training"].get("dataloader_num_workers", 4)),
+                pin_memory=bool(cfg["training"].get("pin_memory", torch.cuda.is_available())),
+                collate_fn=make_dynamic_pad_collate(int(tokenizer.pad_token_id or 0)),
+            )
         sync_mgr = ColabCheckpointSyncManager(ColabPersistenceConfig.from_yaml_section(colab_cfg))
         summary = run_two_phase_sft_loop(model, dataloader, cfg, sync_manager=sync_mgr)
         tokenizer.save_pretrained(cfg["training"]["final_model_dir"])

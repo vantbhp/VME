@@ -72,6 +72,7 @@ training:
   optim: paged_adamw_8bit
   bf16: true
   tf32: true
+  sample_normalized_loss: true
   use_liger_kernel: false
   gradient_checkpointing: true
   gradient_checkpointing_kwargs:

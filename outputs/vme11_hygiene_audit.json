@@ -1,0 +1,179 @@
+{
+  "files_audited": 12,
+  "files_missing": [],
+  "total_rows_scanned": 28954,
+  "total_self_id_leaks": 0,
+  "total_vendor_mentions": 2,
+  "total_cjk_fail": 0,
+  "total_guardrail_fail": 0,
+  "total_tutor_rubric_leak": 0,
+  "all_clean": true,
+  "per_file": [
+    {
+      "file": "data/vme11_olympiad_stem.jsonl",
+      "exists": true,
+      "rows": 785,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_antigravity_300_out.jsonl",
+      "exists": true,
+      "rows": 300,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_glm53_600_verified.jsonl",
+      "exists": true,
+      "rows": 369,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_gemini_carbon_500_out.jsonl",
+      "exists": true,
+      "rows": 500,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_gemini_neon_300_out.jsonl",
+      "exists": true,
+      "rows": 300,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_stem_nonmath_verified.jsonl",
+      "exists": true,
+      "rows": 1144,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 1,
+      "vendor_preview": [
+        {
+          "id": "vme11_stem_mp_tin_hoc_10631",
+          "match": "OpenAI"
+        }
+      ],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_special_ed_500_verified.jsonl",
+      "exists": true,
+      "rows": 516,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_social_neon_1000_out.jsonl",
+      "exists": true,
+      "rows": 1000,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11_identity_ifeval_sft.jsonl",
+      "exists": true,
+      "rows": 270,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11/vme11_sft_train.jsonl",
+      "exists": true,
+      "rows": 20000,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 1,
+      "vendor_preview": [
+        {
+          "id": "vme11_stem_mp_tin_hoc_10631",
+          "match": "OpenAI"
+        }
+      ],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11/vme11_sft_eval.jsonl",
+      "exists": true,
+      "rows": 300,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    },
+    {
+      "file": "data/vme11/vme11_rpo_core_pairs.jsonl",
+      "exists": true,
+      "rows": 3470,
+      "self_id_leaks": 0,
+      "self_id_preview": [],
+      "vendor_mentions": 0,
+      "vendor_preview": [],
+      "cjk_fail": 0,
+      "guardrail_fail": 0,
+      "tutor_rubric_leak": 0,
+      "clean": true
+    }
+  ]
+}

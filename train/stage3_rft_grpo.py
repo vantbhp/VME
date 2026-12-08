@@ -20,8 +20,11 @@ import argparse
 import copy
 import json
 import logging
+import math
+import re
 import shutil
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -70,9 +73,158 @@ class RewardBreakdown:
     cjk_clean: bool
     guardrail_violations: list[str]
     contrastive_bonus: float = 0.0
+    repetition_penalty: float = 0.0
+    invalid_internal_format: bool = False
+    invalid_format_reasons: list[str] | None = None
+    ifeval_score: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def compute_5gram_repetition_penalty(text: str, *, min_freq: int = 6) -> float:
+    """Phi-4-Reasoning / VAI-1.3 Eq. 12 5-gram Repetition Penalty in `[-1.0, 0.0]`.
+
+    R_rep(tau) = -max( #{5-grams with freq > 5} / #{5-grams},
+                       (max freq of 5-grams with freq > 5) / (#{words} / 5) )
+    """
+    words = re.findall(r"\S+", str(text or "").lower())
+    n_words = len(words)
+    if n_words < 10:
+        return 0.0
+    ngrams = [tuple(words[i : i + 5]) for i in range(n_words - 4)]
+    if not ngrams:
+        return 0.0
+    counts = Counter(ngrams)
+    high_freqs = [c for c in counts.values() if c >= min_freq]
+    if not high_freqs:
+        return 0.0
+    # Ratio 1: fraction of 5-gram occurrences belonging to overly repeated 5-grams
+    repeated_occ = sum(c for c in counts.values() if c >= min_freq)
+    ratio1 = repeated_occ / float(len(ngrams))
+    # Ratio 2: worst single 5-gram frequency relative to total 5-word blocks
+    ratio2 = max(high_freqs) / max(1.0, n_words / 5.0)
+    return -min(1.0, max(ratio1, ratio2))
+
+
+def detect_invalid_internal_format(
+    completion: str,
+    *,
+    output_mode: OutputMode | str | None = None,
+    require_json_rubric: bool = False,
+    forbid_cjk: bool = True,
+) -> tuple[bool, list[str]]:
+    """Detect hard model-internal format violations (VAI-1.3 Section 4.2.3).
+
+    Violations trigger Advantage-Level Invalid-Format Penalty (Eq. 15) so group baseline
+    subtraction cannot attenuate or cancel the negative gradient signal.
+    """
+    reasons: list[str] = []
+    txt = str(completion or "")
+    open_think = len(re.findall(r"<think>", txt, re.IGNORECASE))
+    close_think = len(re.findall(r"</think>", txt, re.IGNORECASE))
+    if open_think != close_think:
+        reasons.append("unmatched_think_tag")
+    if open_think > 1 or close_think > 1:
+        reasons.append("multiple_think_tags")
+    if forbid_cjk and detect_cjk_leakage(txt):
+        reasons.append("cjk_leakage")
+    norm_mode = str(output_mode or "").strip().lower()
+    if norm_mode == "tutor" and not require_json_rubric:
+        if strip_trailing_rubric_json(txt) != txt.strip():
+            reasons.append("unexpected_trailing_rubric_in_tutor")
+    elif require_json_rubric:
+        rubric, _ = extract_json_rubric(txt)
+        if rubric is None:
+            reasons.append("missing_required_json_rubric")
+    return len(reasons) > 0, reasons
+
+
+def verify_ifeval_constraints(
+    completion: str,
+    constraints: dict[str, Any] | None,
+) -> tuple[bool, float, list[str]]:
+    """Deterministically verify machine-checkable Vietnamese IFEval constraints."""
+    if not constraints:
+        return True, 0.0, []
+    # Evaluate visible answer (strip internal `<think>...</think>`)
+    visible = re.sub(r"<think>[\s\S]*?</think>", "", str(completion or ""), flags=re.IGNORECASE).strip()
+    checks_total = 0
+    checks_passed = 0
+    failed: list[str] = []
+
+    if "exact_bullets" in constraints:
+        checks_total += 1
+        target_n = int(constraints["exact_bullets"])
+        bullets = [ln for ln in visible.splitlines() if re.match(r"^\s*([-*•]|\d+[\.\)])\s+\S", ln)]
+        if len(bullets) == target_n:
+            checks_passed += 1
+        else:
+            failed.append(f"exact_bullets:{len(bullets)}!={target_n}")
+
+    if "max_words" in constraints:
+        checks_total += 1
+        limit = int(constraints["max_words"])
+        wc = len(re.findall(r"\S+", visible))
+        if 0 < wc <= limit:
+            checks_passed += 1
+        else:
+            failed.append(f"max_words:{wc}>{limit}")
+
+    if "min_words" in constraints:
+        checks_total += 1
+        limit = int(constraints["min_words"])
+        wc = len(re.findall(r"\S+", visible))
+        if wc >= limit:
+            checks_passed += 1
+        else:
+            failed.append(f"min_words:{wc}<{limit}")
+
+    if "required_keywords" in constraints:
+        for kw in constraints["required_keywords"]:
+            checks_total += 1
+            if str(kw).lower() in visible.lower():
+                checks_passed += 1
+            else:
+                failed.append(f"missing_kw:{kw}")
+
+    if "forbidden_keywords" in constraints:
+        for kw in constraints["forbidden_keywords"]:
+            checks_total += 1
+            if str(kw).lower() not in visible.lower():
+                checks_passed += 1
+            else:
+                failed.append(f"forbidden_kw:{kw}")
+
+    if constraints.get("require_markdown_table"):
+        checks_total += 1
+        has_tbl = bool(re.search(r"\|.+\|\s*\n\s*\|[\s:\-\|]+\|", visible))
+        if has_tbl:
+            checks_passed += 1
+        else:
+            failed.append("missing_markdown_table")
+
+    if "require_json_keys" in constraints:
+        checks_total += 1
+        req_keys = list(constraints["require_json_keys"])
+        m_json = re.search(r"\{[\s\S]*\}", visible)
+        ok_json = False
+        if m_json:
+            try:
+                obj = json.loads(m_json.group(0))
+                if isinstance(obj, dict) and all(k in obj for k in req_keys):
+                    ok_json = True
+            except Exception:
+                pass
+        if ok_json:
+            checks_passed += 1
+        else:
+            failed.append(f"missing_json_keys:{req_keys}")
+
+    if checks_total == 0:
+        return True, 0.0, []
+    score = checks_passed / float(checks_total)
+    return len(failed) == 0, score, failed
 
 
 def score_contrastive_pass2(
@@ -155,6 +307,7 @@ class VMEGRPORewardEngine:
         token_budget_limit: int = 2048,
         contrastive_fix_bonus: float = 0.5,
         contrastive_regression_penalty: float = -0.5,
+        repetition_penalty_weight: float = 0.2,
     ) -> None:
         self.correct_answer_reward = correct_answer_reward
         self.valid_json_clean_vi_reward = valid_json_clean_vi_reward
@@ -163,6 +316,7 @@ class VMEGRPORewardEngine:
         self.token_budget_limit = token_budget_limit
         self.contrastive_fix_bonus = contrastive_fix_bonus
         self.contrastive_regression_penalty = contrastive_regression_penalty
+        self.repetition_penalty_weight = repetition_penalty_weight
 
     @staticmethod
     def _has_unwanted_trailing_rubric(completion: str, rubric: dict[str, Any] | None) -> bool:
@@ -188,10 +342,16 @@ class VMEGRPORewardEngine:
         require_json_rubric: bool | None = None,
         token_count: int | None = None,
         pass1_baseline: str | None = None,
+        ifeval_constraints: dict[str, Any] | None = None,
     ) -> RewardBreakdown:
         extracted = extract_final_answer(completion)
-        is_correct = bool(ground_truth.strip()) and answers_equivalent(extracted, ground_truth)
-        answer_r = self.correct_answer_reward if is_correct else 0.0
+        ifeval_ok, ifeval_ratio, _ = verify_ifeval_constraints(completion, ifeval_constraints)
+        if ifeval_constraints:
+            is_correct = ifeval_ok
+            answer_r = round(self.correct_answer_reward * ifeval_ratio, 6)
+        else:
+            is_correct = bool(ground_truth.strip()) and answers_equivalent(extracted, ground_truth)
+            answer_r = self.correct_answer_reward if is_correct else 0.0
 
         norm_mode = str(output_mode).strip().lower() if output_mode is not None else None
         if require_json_rubric is not None:
@@ -251,7 +411,16 @@ class VMEGRPORewardEngine:
                 pass2_correct=is_correct,
             )
 
-        total = round(answer_r + format_r + len_pen + halluc_pen + contrastive_r, 6)
+        # VAI-1.3 / Phi-4-Reasoning Eq. 12–13: 5-gram Repetition Penalty
+        rep_pen = round(self.repetition_penalty_weight * compute_5gram_repetition_penalty(completion), 6)
+        invalid_fmt, invalid_reasons = detect_invalid_internal_format(
+            completion,
+            output_mode=norm_mode,
+            require_json_rubric=req_json,
+            forbid_cjk=True,
+        )
+
+        total = round(answer_r + format_r + len_pen + halluc_pen + contrastive_r + rep_pen, 6)
         return RewardBreakdown(
             answer_reward=answer_r,
             format_and_lang_reward=format_r,
@@ -263,6 +432,10 @@ class VMEGRPORewardEngine:
             cjk_clean=cjk_clean,
             guardrail_violations=violation_codes,
             contrastive_bonus=contrastive_r,
+            repetition_penalty=rep_pen,
+            invalid_internal_format=invalid_fmt,
+            invalid_format_reasons=invalid_reasons,
+            ifeval_score=ifeval_ratio if ifeval_constraints else 0.0,
         )
 
 
@@ -275,6 +448,30 @@ def compute_grpo_advantages(rewards: torch.Tensor, *, eps: float = 1e-6) -> torc
     return (rewards - mean) / (std + eps)
 
 
+def apply_invalid_format_advantage_penalty(
+    advantages: torch.Tensor,
+    invalid_mask: torch.Tensor,
+    *,
+    w_invalid: float | None = None,
+    group_size: int | None = None,
+) -> torch.Tensor:
+    """VAI-1.3 Eq. 15 & Appendix C Advantage-Level Invalid-Format Penalty.
+
+    For trajectories with invalid internal format (malformed `<think>`, CJK leak, unwanted
+    rubric JSON in tutor mode), enforces `A_i = min(A_hat_i + w_invalid, w_invalid)` so the
+    penalty is never attenuated or cancelled by group-baseline subtraction.
+    Default scale follows Appendix C: slightly conservative relative to `-sqrt(G - 1)`.
+    """
+    g = int(group_size or advantages.shape[-1])
+    if w_invalid is None:
+        w_val = -round(min(2.5, 0.9 * math.sqrt(max(1, g - 1))), 2)
+    else:
+        w_val = -abs(float(w_invalid))
+    mask = invalid_mask.to(device=advantages.device, dtype=torch.bool)
+    penalized = torch.minimum(advantages + w_val, torch.full_like(advantages, w_val))
+    return torch.where(mask, penalized, advantages)
+
+
 def compute_grpo_policy_loss(
     policy_logps: torch.Tensor,
     old_logps: torch.Tensor,
@@ -282,15 +479,19 @@ def compute_grpo_policy_loss(
     advantages: torch.Tensor,
     *,
     clip_eps: float = 0.2,
+    clip_eps_low: float | None = None,
+    clip_eps_high: float | None = None,
     kl_beta: float = 0.04,
 ) -> tuple[torch.Tensor, dict[str, float]]:
-    """PPO-clipped GRPO surrogate loss with unbiased non-negative KL approximation."""
+    """Asymmetric Clip-Higher PPO-clipped GRPO surrogate loss (VAI-1.3 Eq. 16 / ProRL) + k3 KL."""
+    eps_lo = float(clip_eps if clip_eps_low is None else clip_eps_low)
+    eps_hi = float(clip_eps if clip_eps_high is None else clip_eps_high)
     log_ratio = policy_logps - old_logps.detach()
     ratio = torch.exp(log_ratio.clamp(-20.0, 20.0))
     adv = advantages.detach()
 
     unclipped = ratio * adv
-    clipped = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * adv
+    clipped = torch.clamp(ratio, 1.0 - eps_lo, 1.0 + eps_hi) * adv
     pg_loss = -torch.minimum(unclipped, clipped).mean()
 
     # Schulman k3 non-negative KL estimator: exp(ref - pol) - (ref - pol) - 1
@@ -477,6 +678,7 @@ def run_grpo_training(
         token_budget_limit=int(data_cfg.get("token_budget_limit", 2048)),
         contrastive_fix_bonus=float(rew_cfg.get("contrastive_fix_bonus", 0.5)),
         contrastive_regression_penalty=float(rew_cfg.get("contrastive_regression_penalty", -0.5)),
+        repetition_penalty_weight=float(rew_cfg.get("repetition_penalty_weight", 0.2)),
     )
     use_gemma4_native = bool(data_cfg.get("use_gemma4_native", True))
     use_contrastive_pass2 = bool(grpo_cfg.get("contrastive_pass2", True))
@@ -536,6 +738,10 @@ def run_grpo_training(
 
     num_gens = int(grpo_cfg.get("num_generations", 6))
     clip_eps = float(grpo_cfg.get("clip_eps", 0.2))
+    clip_eps_low = float(grpo_cfg.get("clip_eps_low", clip_eps))
+    clip_eps_high = float(grpo_cfg.get("clip_eps_high", clip_eps))
+    use_adv_invalid_penalty = bool(grpo_cfg.get("advantage_invalid_format_penalty", True))
+    w_invalid_cfg = grpo_cfg.get("invalid_format_w_invalid", None)
     kl_beta = float(grpo_cfg.get("beta", 0.04))
     max_new_tokens = int(data_cfg.get("max_completion_length", 2048))
     max_steps = int(tr_cfg.get("max_steps", 0))
@@ -601,10 +807,17 @@ def run_grpo_training(
                 require_json_rubric=req_json,
                 token_count=r["completion_tokens"],
                 pass1_baseline=pass1_baseline,
+                ifeval_constraints=item.get("ifeval_constraints"),
             )
             for r in rollouts
         ]
         raw_rewards = [b.total_reward for b in breakdowns]
+        invalid_mask = torch.tensor(
+            [bool(b.invalid_internal_format) for b in breakdowns],
+            dtype=torch.bool,
+            device=device,
+        )
+        has_invalid_fmt = bool(use_adv_invalid_penalty and invalid_mask.any().item())
         hit_rate = sum(1 for b in breakdowns if b.answer_reward > 0) / max(1, len(breakdowns))
         reward_tensor = torch.tensor(raw_rewards, dtype=torch.float32, device=device)
         mean_r = float(reward_tensor.mean().cpu().item())
@@ -612,7 +825,7 @@ def run_grpo_training(
         reward_means.append(mean_r)
         answer_hits.append(hit_rate)
 
-        if reward_std < 1e-5:
+        if reward_std < 1e-5 and not has_invalid_fmt:
             skipped_zero_var += 1
             if skipped_zero_var <= 10 or skipped_zero_var % 10 == 0:
                 logger.info(
@@ -625,7 +838,18 @@ def run_grpo_training(
                 )
             continue
 
-        advantages = compute_grpo_advantages(reward_tensor).squeeze(0)
+        if reward_std < 1e-5:
+            advantages = torch.zeros_like(reward_tensor)
+        else:
+            advantages = compute_grpo_advantages(reward_tensor).squeeze(0)
+
+        if has_invalid_fmt:
+            advantages = apply_invalid_format_advantage_penalty(
+                advantages,
+                invalid_mask,
+                w_invalid=float(w_invalid_cfg) if w_invalid_cfg is not None else None,
+                group_size=len(rollouts),
+            )
 
         # Memory-safe per-rollout gradient accumulation (identical math to full-group backward, 1/G peak VRAM)
         optimizer.zero_grad(set_to_none=True)
@@ -667,6 +891,8 @@ def run_grpo_training(
                 ref_logps=ref_lp.unsqueeze(0),
                 advantages=advantages[r_idx : r_idx + 1],
                 clip_eps=clip_eps,
+                clip_eps_low=clip_eps_low,
+                clip_eps_high=clip_eps_high,
                 kl_beta=kl_beta,
             )
             (loss_i / float(n_rollouts)).backward()

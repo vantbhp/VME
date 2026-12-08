@@ -65,9 +65,19 @@ DEFAULT_COUNCIL_FILES = [
     "data/stage3_wave5_chuyen_dgnl_consensus.jsonl",
     "data/stage3_wave6_intl_vi_consensus.jsonl",
     "data/vme11_olympiad_stem.jsonl",
+    "data/vme11_antigravity_300_out.jsonl",
+    "data/vme11_glm53_600_verified.jsonl",
+    "data/vme11_gemini_carbon_500_out.jsonl",
+    "data/vme11_gemini_neon_300_out.jsonl",
+    "data/vme11_stem_nonmath_verified.jsonl",
+    "data/vme11_special_ed_500_verified.jsonl",
+    "data/vme11_identity_ifeval_sft.jsonl",
     "data/vme11_rubric_on_demand.jsonl",
 ]
-DEFAULT_RAG_FILES = ["data/vme11_rag_grounded.jsonl"]
+DEFAULT_RAG_FILES = [
+    "data/vme11_rag_grounded.jsonl",
+    "data/vme11_social_neon_1000_out.jsonl",
+]
 DEFAULT_VISION_FILES = ["data/vme11_vision_train/train.jsonl"]
 DEFAULT_RPO_FILES = [
     "data/vme11_security_rpo.jsonl",
@@ -809,6 +819,7 @@ def _build_rpo_core_dataset(
 def _build_grpo_dataset(
     *,
     local_grpo_path: Path,
+    extra_grpo_files: list[Path] | None = None,
     hf_candidates: list[dict[str, Any]],
     blocked_hashes: set[str],
     grpo_target: int,
@@ -821,7 +832,8 @@ def _build_grpo_dataset(
     def _add(rec: dict[str, Any]) -> None:
         prompt = str(rec.get("prompt", "")).strip()
         gt = str(rec.get("ground_truth", "")).strip()
-        if not prompt or not gt:
+        ifeval_c = rec.get("ifeval_constraints")
+        if not prompt or (not gt and not ifeval_c):
             return
         h = normalize_prompt_hash(prompt)
         if h in seen:
@@ -831,24 +843,25 @@ def _build_grpo_dataset(
         seen.add(h)
         rag_ctx = str(rec.get("rag_context", "")).strip()
         out_mode = "json_rubric" if rec.get("output_mode") == "json_rubric" else "tutor"
-        items.append(
-            {
-                "id": str(rec.get("id") or f"grpo-{len(items)+1:05d}"),
-                "source": str(rec.get("source", "stage3_rft_prompts")),
-                "subject": str(rec.get("subject", "toan")),
-                "difficulty": str(rec.get("difficulty", "olympiad")),
-                "output_mode": out_mode,
-                "ground_truth": gt,
-                "rag_context": rag_ctx,
-                "prompt": prompt,
-                "prompt_formatted": format_gemma4_native_prompt(
-                    prompt,
-                    rag_context=rag_ctx if rag_ctx else None,
-                    output_mode=out_mode,  # type: ignore[arg-type]
-                    add_generation_prompt=True,
-                ),
-            }
-        )
+        entry: dict[str, Any] = {
+            "id": str(rec.get("id") or f"grpo-{len(items)+1:05d}"),
+            "source": str(rec.get("source", "stage3_rft_prompts")),
+            "subject": str(rec.get("subject", "toan")),
+            "difficulty": str(rec.get("difficulty", "olympiad")),
+            "output_mode": out_mode,
+            "ground_truth": gt,
+            "rag_context": rag_ctx,
+            "prompt": prompt,
+            "prompt_formatted": format_gemma4_native_prompt(
+                prompt,
+                rag_context=rag_ctx if rag_ctx else None,
+                output_mode=out_mode,  # type: ignore[arg-type]
+                add_generation_prompt=True,
+            ),
+        }
+        if ifeval_c:
+            entry["ifeval_constraints"] = ifeval_c
+        items.append(entry)
 
     if local_grpo_path.exists():
         with local_grpo_path.open("r", encoding="utf-8") as fh:
@@ -856,6 +869,14 @@ def _build_grpo_dataset(
                 s = line.strip()
                 if s:
                     _add(json.loads(s))
+
+    for extra_p in (extra_grpo_files or []):
+        if extra_p.exists():
+            with extra_p.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    s = line.strip()
+                    if s:
+                        _add(json.loads(s))
 
     rng.shuffle(hf_candidates)
     for cand in hf_candidates:
@@ -874,6 +895,7 @@ def build_vme11_datasets(
     vision_files: list[Path],
     rpo_files: list[Path],
     local_grpo_path: Path,
+    extra_grpo_files: list[Path] | None = None,
     eval_block_files: list[Path],
     output_dir: Path,
     sft_target: int = 18000,
@@ -966,6 +988,7 @@ def build_vme11_datasets(
     )
     grpo_rows = _build_grpo_dataset(
         local_grpo_path=local_grpo_path,
+        extra_grpo_files=extra_grpo_files,
         hf_candidates=grpo_hf_candidates,
         blocked_hashes=blocked_hashes,
         grpo_target=grpo_target,
@@ -1034,6 +1057,7 @@ def main() -> int:
     parser.add_argument("--vision-files", nargs="*", default=DEFAULT_VISION_FILES)
     parser.add_argument("--rpo-files", nargs="*", default=DEFAULT_RPO_FILES)
     parser.add_argument("--local-grpo", default="data/stage3_rft_prompts.jsonl")
+    parser.add_argument("--extra-grpo-files", nargs="*", default=["data/vme11_ifeval_grpo_prompts.jsonl"])
     parser.add_argument("--eval-block-files", nargs="*", default=DEFAULT_EVAL_BLOCK_FILES)
     parser.add_argument("--no-hf", action="store_true", help="Skip Hugging Face dataset streaming/downloads.")
     parser.add_argument("--skip-hf-eval-block", action="store_true", help="Skip VMLU/VMMU HF hash blocking.")
@@ -1046,6 +1070,7 @@ def main() -> int:
         vision_files=[Path(p) for p in args.vision_files],
         rpo_files=[Path(p) for p in args.rpo_files],
         local_grpo_path=Path(args.local_grpo),
+        extra_grpo_files=[Path(p) for p in args.extra_grpo_files],
         eval_block_files=[Path(p) for p in args.eval_block_files],
         output_dir=Path(args.output_dir),
         sft_target=args.sft_target,

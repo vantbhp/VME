@@ -196,6 +196,7 @@ def build_default_deployments(azure_root: str = DEFAULT_AZURE_ROOT) -> dict[str,
             token_param="max_tokens",
             rpm_limit=40,
             tpm_limit=60_000,
+            supports_temperature=False,
         ),
         ModelDeployment(
             model_id="claude-opus-5-5",

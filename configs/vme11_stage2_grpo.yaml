@@ -32,12 +32,17 @@ grpo:
   top_p: 0.95
   beta: 0.02
   clip_eps: 0.2
+  clip_eps_low: 0.2
+  clip_eps_high: 0.28
+  advantage_invalid_format_penalty: true
+  invalid_format_w_invalid: -2.0
   scale_rewards: true
   contrastive_pass2: true
 
 rewards:
   correct_answer_sympy: 1.0
   valid_json_and_clean_vi: 0.3
+  repetition_penalty_weight: 0.2
   token_budget_penalty: -0.5
   rag_hallucination_penalty: -2.0
   sovereignty_violation_penalty: -2.0

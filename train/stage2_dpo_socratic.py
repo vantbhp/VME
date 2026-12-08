@@ -26,6 +26,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 
 from architecture.modeling_vme_loop import VME1LoopForConditionalGeneration
+from architecture.prompt_format import VME11_END_TURN, format_gemma4_native_prompt
 from data_factory.sovereignty_guardrail import is_grounded_social_subject, validate_text
 from train.colab_utils import (
     ColabCheckpointSyncManager,
@@ -144,16 +145,45 @@ def validate_dpo_pairs_jsonl(jsonl_path: str | Path) -> dict[str, Any]:
 
 
 class DPOPairDataset(Dataset):
-    """Tokenizes `(prompt, chosen, rejected)` triplets with prompt tokens masked to -100."""
+    """Tokenizes `(prompt, chosen, rejected)` triplets with prompt tokens masked to -100.
 
-    def __init__(self, jsonl_path: str | Path, tokenizer: Any, max_length: int = 4096) -> None:
+    Supports VME-1.1 Gemma-4 Native `<start_of_turn>`/`<end_of_turn>` + StruQ `<untrusted_rag_context>`
+    as well as optional on-policy Stage-2 math replay pair injection (`on_policy_replay_file`).
+    """
+
+    def __init__(
+        self,
+        jsonl_path: str | Path,
+        tokenizer: Any,
+        max_length: int = 4096,
+        *,
+        use_gemma4_native: bool = False,
+        on_policy_replay_file: str | Path | None = None,
+        on_policy_math_replay_ratio: float = 0.0,
+        seed: int = 42,
+    ) -> None:
         self.rows: list[dict[str, Any]] = []
         with Path(jsonl_path).open("r", encoding="utf-8") as fh:
             for line in fh:
                 if line.strip():
                     self.rows.append(json.loads(line))
+        if on_policy_replay_file and Path(on_policy_replay_file).exists() and on_policy_math_replay_ratio > 0.0:
+            import random as _rnd
+
+            replay_rows = [
+                json.loads(l)
+                for l in Path(on_policy_replay_file).read_text(encoding="utf-8").splitlines()
+                if l.strip()
+            ]
+            target_replay = int(len(self.rows) * on_policy_math_replay_ratio / max(1e-6, 1.0 - on_policy_math_replay_ratio))
+            if replay_rows and target_replay > 0:
+                rng = _rnd.Random(seed)
+                rng.shuffle(replay_rows)
+                self.rows.extend(replay_rows[:target_replay])
+                rng.shuffle(self.rows)
         self.tokenizer = tokenizer
         self.max_length = max_length
+        self.use_gemma4_native = use_gemma4_native
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -165,25 +195,46 @@ class DPOPairDataset(Dataset):
         *,
         subject: str = "toan",
         rag_context: str = "",
+        output_mode: str = "tutor",
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        from data_factory.council_3_teachers import build_system_prompt
+        if self.use_gemma4_native:
+            mode_clean = "json_rubric" if str(output_mode).lower() == "json_rubric" else "tutor"
+            prefix = format_gemma4_native_prompt(
+                prompt,
+                rag_context=rag_context or None,
+                output_mode=mode_clean,  # type: ignore[arg-type]
+                add_generation_prompt=True,
+                lock_core_policy=True,
+            )
+            full = f"{prefix}{completion}{VME11_END_TURN}\n"
+            p_ids = self.tokenizer(prefix, add_special_tokens=False)["input_ids"]
+            enc = self.tokenizer(
+                full,
+                truncation=True,
+                max_length=self.max_length,
+                padding=False,
+                add_special_tokens=False,
+                return_tensors="pt",
+            )
+        else:
+            from data_factory.council_3_teachers import build_system_prompt
 
-        sys_p = build_system_prompt(
-            subject,
-            mode="direct" if subject in {"lich_su", "dia_ly", "gdcd"} else "think",
-            require_json_rubric=False,
-            rag_context=rag_context,
-        )
-        prefix = f"### Hướng dẫn:\n{sys_p}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
-        full = prefix + completion + (self.tokenizer.eos_token or "")
-        p_ids = self.tokenizer(prefix, add_special_tokens=True)["input_ids"]
-        enc = self.tokenizer(
-            full,
-            truncation=True,
-            max_length=self.max_length,
-            padding=False,
-            return_tensors="pt",
-        )
+            sys_p = build_system_prompt(
+                subject,
+                mode="direct" if subject in {"lich_su", "dia_ly", "gdcd"} else "think",
+                require_json_rubric=False,
+                rag_context=rag_context,
+            )
+            prefix = f"### Hướng dẫn:\n{sys_p}\n\n### Câu hỏi:\n{prompt}\n\n### Trả lời:\n"
+            full = prefix + completion + (self.tokenizer.eos_token or "")
+            p_ids = self.tokenizer(prefix, add_special_tokens=True)["input_ids"]
+            enc = self.tokenizer(
+                full,
+                truncation=True,
+                max_length=self.max_length,
+                padding=False,
+                return_tensors="pt",
+            )
         ids = enc["input_ids"].squeeze(0)
         mask = enc["attention_mask"].squeeze(0)
         labels = ids.clone()
@@ -195,9 +246,10 @@ class DPOPairDataset(Dataset):
         row = self.rows[idx]
         rag_ctx = str(row.get("rag_context", "")).strip()
         subj = str(row.get("subject", "toan"))
+        out_mode = str(row.get("output_mode", "tutor"))
         raw_prompt = str(row["prompt"])
-        c_ids, c_mask, c_lbl = self._encode_pair(raw_prompt, str(row["chosen"]), subject=subj, rag_context=rag_ctx)
-        r_ids, r_mask, r_lbl = self._encode_pair(raw_prompt, str(row["rejected"]), subject=subj, rag_context=rag_ctx)
+        c_ids, c_mask, c_lbl = self._encode_pair(raw_prompt, str(row["chosen"]), subject=subj, rag_context=rag_ctx, output_mode=out_mode)
+        r_ids, r_mask, r_lbl = self._encode_pair(raw_prompt, str(row["rejected"]), subject=subj, rag_context=rag_ctx, output_mode=out_mode)
         return {
             "chosen_input_ids": c_ids,
             "chosen_attention_mask": c_mask,
@@ -538,6 +590,10 @@ def main() -> int:
             cfg["data"]["train_file"],
             tokenizer=tokenizer,
             max_length=int(cfg["data"].get("max_length", 2048)),
+            use_gemma4_native=bool(cfg["data"].get("use_gemma4_native", False)),
+            on_policy_replay_file=cfg["data"].get("on_policy_replay_file"),
+            on_policy_math_replay_ratio=float(cfg["data"].get("on_policy_math_replay_ratio", 0.0)),
+            seed=int(cfg["training"].get("seed", 42)),
         )
         pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
         num_workers = int(cfg["training"].get("dataloader_num_workers", 4))

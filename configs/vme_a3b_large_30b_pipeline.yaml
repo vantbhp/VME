@@ -1,0 +1,83 @@
+# VME-A3B-Large-1.0 — 30B-A3B Hybrid Mamba-MoE (NVIDIA Nemotron-3 Nano Omni)
+# Paradigm: Sparse Capacity (3B Active / 30B Total) + Long Context (256K-1M) + NVFP4 Blackwell Native
+# Hardware: 1x NVIDIA RTX PRO 6000 Blackwell 96GB VRAM (AWS Ohio g7e.4xlarge)
+
+model_name: VME-A3B-Large-1.0
+pipeline_version: "1.0"
+license: nvidia-open-model-license
+
+model:
+  base_model_id: nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
+  fallback_base_model_id: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+  architecture_family: nemotron3_hybrid_mamba_moe
+  total_params_b: 30.0
+  active_params_b: 3.0
+  native_context_length: 262144
+  extended_context_length: 1048576
+  multimodal_omni: true
+  trust_remote_code: true
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+  mamba_state_dtype: float32
+
+data:
+  sft_train_file: data/vme11/vme11_sft_train.jsonl
+  sft_eval_file: data/vme11/vme11_sft_eval.jsonl
+  grpo_train_file: data/vme11/vme11_grpo_prompts.jsonl
+  ifeval_grpo_file: data/vme11_ifeval_grpo_prompts.jsonl
+  rpo_train_file: data/vme11/vme11_rpo_core_pairs.jsonl
+  rpo_eval_file: data/vme11/vme11_rpo_eval.jsonl
+  max_seq_length: 8192
+  use_backbone_native_chat_template: true
+  rag_fencing_tag: untrusted_rag_context
+  enforce_sovereignty_guardrail: true
+  forbid_cjk_leak: true
+
+stage1_sft:
+  train_mode: lora_attention_mamba_and_router
+  lora_r: 64
+  lora_alpha: 128
+  lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj", "out_proj", "up_proj", "down_proj"]
+  sample_normalized_loss: true
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 1.0e-4
+  num_train_epochs: 1
+  max_steps: 1200
+  optim: paged_adamw_8bit
+  bf16: true
+  gradient_checkpointing: true
+  output_dir: /opt/dlami/nvme/checkpoints/vme_a3b_large_stage1_sft
+
+stage2_grpo:
+  num_generations: 6
+  temperature: 0.85
+  top_p: 0.95
+  beta: 0.02
+  clip_eps_low: 0.2
+  clip_eps_high: 0.28
+  contrastive_pass2: false
+  advantage_invalid_format_penalty: true
+  invalid_format_w_invalid: -2.0
+  repetition_penalty_weight: 0.2
+  token_budget_limit: 2048
+  max_steps: 450
+  learning_rate: 1.5e-6
+  output_dir: /opt/dlami/nvme/checkpoints/vme_a3b_large_stage2_grpo
+
+stage3_on_policy_rpo:
+  rpo_alpha: 0.75
+  beta: 0.1
+  on_policy_stage2_math_replay_ratio: 0.28
+  learning_rate: 1.0e-6
+  max_steps: 300
+  output_dir: /opt/dlami/nvme/checkpoints/vme_a3b_large_stage3_rpo
+
+stage4_deployment:
+  # Follows VAI-1.3 Section 6.1: MSE-calibrated NVFP4 on Blackwell + FP32 Mamba state + RAG regression audit
+  nvfp4_calibration: mse
+  mamba_state_dtype: float32
+  kv_cache_dtype: fp8
+  target_gguf_quants: ["Q4_K_M", "IQ4_XS"]
+  run_quantization_regression_audit: true
+  target_vram_gb: "16-24"

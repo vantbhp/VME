@@ -1,0 +1,81 @@
+# VME-LTF-Large-1.0 — 24B Looped Dense (Mistral/Magistral, Pure Apache-2.0)
+# Paradigm: Test-Time Recurrent Depth (10-20-10 Looped Dense System-2 Reasoning)
+# Hardware: 1x NVIDIA RTX PRO 6000 Blackwell 96GB VRAM (AWS Ohio g7e.4xlarge)
+
+model_name: VME-LTF-Large-1.0
+pipeline_version: "1.0"
+license: apache-2.0
+
+model:
+  base_model_id: mistralai/Magistral-Small-2509
+  fallback_base_model_id: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+  architecture_family: mistral_24b_looped_dense
+  total_layers: 40
+  prelude_layers: 10
+  core_layers: 20
+  coda_layers: 10
+  num_loops: 2
+  alpha_init: 0.0
+  multimodal_vision: true
+  torch_dtype: bfloat16
+  attn_implementation: sdpa
+
+data:
+  sft_train_file: data/vme11/vme11_sft_train.jsonl
+  sft_eval_file: data/vme11/vme11_sft_eval.jsonl
+  grpo_train_file: data/vme11/vme11_grpo_prompts.jsonl
+  ifeval_grpo_file: data/vme11_ifeval_grpo_prompts.jsonl
+  rpo_train_file: data/vme11/vme11_rpo_core_pairs.jsonl
+  rpo_eval_file: data/vme11/vme11_rpo_eval.jsonl
+  max_seq_length: 4096
+  use_backbone_native_chat_template: true
+  rag_fencing_tag: untrusted_rag_context
+  enforce_sovereignty_guardrail: true
+  forbid_cjk_leak: true
+
+stage1_sft:
+  warmup_gate_only_steps: 60
+  train_mode: lora_core_and_gate
+  lora_r: 64
+  lora_alpha: 128
+  lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+  sample_normalized_loss: true
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 1.2e-4
+  gate_warmup_learning_rate: 5.0e-4
+  num_train_epochs: 1
+  max_steps: 1200
+  optim: paged_adamw_8bit
+  bf16: true
+  gradient_checkpointing: true
+  output_dir: /opt/dlami/nvme/checkpoints/vme_ltf_large_stage1_sft
+
+stage2_grpo:
+  num_generations: 6
+  temperature: 0.85
+  top_p: 0.95
+  beta: 0.02
+  clip_eps_low: 0.2
+  clip_eps_high: 0.28
+  contrastive_pass2: true
+  advantage_invalid_format_penalty: true
+  invalid_format_w_invalid: -2.0
+  repetition_penalty_weight: 0.2
+  token_budget_limit: 2048
+  max_steps: 450
+  learning_rate: 1.5e-6
+  output_dir: /opt/dlami/nvme/checkpoints/vme_ltf_large_stage2_grpo
+
+stage3_on_policy_rpo:
+  rpo_alpha: 0.75
+  beta: 0.1
+  on_policy_stage2_math_replay_ratio: 0.28
+  learning_rate: 1.0e-6
+  max_steps: 300
+  output_dir: /opt/dlami/nvme/checkpoints/vme_ltf_large_stage3_rpo
+
+stage4_deployment:
+  target_gguf_quants: ["Q4_K_M", "Q5_K_M", "Q6_K"]
+  run_quantization_regression_audit: true
+  target_vram_gb: "16-24"
