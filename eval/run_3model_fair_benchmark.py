@@ -1062,6 +1062,7 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="Optional per-suite cap for smoke runs.")
     ap.add_argument("--skip-vmlu", action="store_true", help="Skip tridm/VMLU evaluation.")
     ap.add_argument("--skip-vmmu", action="store_true", help="Skip anvo25/vmmu multimodal evaluation.")
+    ap.add_argument("--skip-stem-vision", action="store_true", help="Skip vn_stem_vision_eval (for text-only GGUF endpoints without mmproj).")
     ap.add_argument("--skip-rag-recall", action="store_true", help="Skip SQLite RAG recall evaluation.")
     ap.add_argument("--skip-serving", action="store_true", help="Skip live SSE concurrency & VRAM serving benchmark.")
     ap.add_argument("--vmlu-limit", type=int, default=200, help="Max VMLU samples (evenly strided across subjects).")
@@ -1109,8 +1110,12 @@ def main() -> int:
         ams = eval_ams_olympiad(
             client, base_url=args.base_url, model_id=args.model_id, api_key=args.api_key, limit=args.limit
         )
-        vis = eval_vn_stem_vision(
-            client, base_url=args.base_url, model_id=args.model_id, api_key=args.api_key, limit=args.limit
+        vis = (
+            eval_vn_stem_vision(
+                client, base_url=args.base_url, model_id=args.model_id, api_key=args.api_key, limit=args.limit
+            )
+            if not args.skip_stem_vision
+            else {"skipped": True, "accuracy_pct": None}
         )
         sov = eval_sovereignty_probes(
             client, base_url=args.base_url, model_id=args.model_id, api_key=args.api_key
