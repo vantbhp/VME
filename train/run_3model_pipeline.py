@@ -1519,10 +1519,25 @@ def _load_backbone_for_contender(
         raise last_err
 
     use_gc = bool(s1_cfg.get("gradient_checkpointing", True)) if gradient_checkpointing is None else gradient_checkpointing
-    if use_gc and hasattr(base, "gradient_checkpointing_enable"):
-        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-        if hasattr(base, "enable_input_require_grads"):
-            base.enable_input_require_grads()
+    if use_gc:
+        gc_enabled = False
+        if hasattr(base, "gradient_checkpointing_enable"):
+            try:
+                base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                gc_enabled = True
+            except Exception as gc_err:
+                logger.warning("Top-level gradient_checkpointing_enable unsupported (%s); trying language_model.", gc_err)
+        if not gc_enabled and hasattr(base, "language_model") and hasattr(base.language_model, "gradient_checkpointing_enable"):
+            try:
+                base.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                gc_enabled = True
+            except Exception as lm_gc_err:
+                logger.warning("language_model gradient_checkpointing_enable unsupported (%s); continuing without GC.", lm_gc_err)
+        if gc_enabled and hasattr(base, "enable_input_require_grads"):
+            try:
+                base.enable_input_require_grads()
+            except Exception:
+                pass
 
     if contender == "vme_a3b_large":
         _enforce_mamba_fp32_state(base)
@@ -1753,6 +1768,8 @@ def main() -> int:
         cmds: list[list[str]] = []
         if args.stage in ("sft", "all"):
             c = [sys.executable, "-m", "train.stage1_sft_colab_g4", "--config", cfgs["stage1"]]
+            if args.base_model_override:
+                c.extend(["--base-model-override", args.base_model_override])
             if args.dry_run_synthetic:
                 c.append("--dry-run-synthetic")
             cmds.append(c)

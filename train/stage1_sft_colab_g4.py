@@ -421,10 +421,13 @@ def run_two_phase_sft_loop(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 1 SFT for VME-1.0 on Colab G4 96GB.")
     parser.add_argument("--config", default="configs/stage1_sft.yaml", help="Path to Stage 1 YAML config.")
+    parser.add_argument("--base-model-override", default=None, help="Optional local/ramdisk path overriding model.base_model_id.")
     parser.add_argument("--dry-run-synthetic", action="store_true", help="Run fast synthetic smoke test.")
     args = parser.parse_args()
 
     cfg = load_yaml_config(args.config)
+    if args.base_model_override:
+        cfg.setdefault("model", {})["base_model_id"] = str(args.base_model_override)
     runtime_info = configure_blackwell_runtime()
     logger.info("Runtime info: %s", runtime_info)
 
