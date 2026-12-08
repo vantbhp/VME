@@ -1456,12 +1456,13 @@ def run_stage4_export_and_quant(
 
 
 def _patch_transformers_nemotron_compat() -> None:
-    """Shim `transformers.integrations.use_kernel_func_from_hub` renamed/removed in transformers >= 5.27."""
+    """Shim `transformers.integrations.use_kernel_func_from_hub` & `use_kernelized_func` for transformers >= 5.27."""
     try:
         import transformers.integrations as ti
 
         if not hasattr(ti, "use_kernel_func_from_hub"):
             setattr(ti, "use_kernel_func_from_hub", lambda *a, **kw: (lambda fn: fn))
+            setattr(ti, "use_kernelized_func", lambda *a, **kw: (lambda fn: fn))
     except Exception:
         pass
 

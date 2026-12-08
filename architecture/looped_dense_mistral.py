@@ -171,8 +171,12 @@ class LoopedDenseForConditionalGeneration(nn.Module):
         self._core_end = loop_config.prelude_layers + loop_config.core_layers  # exclusive
 
         hidden_size = resolve_hidden_size(base_model)
-        self.loop_alpha = nn.Parameter(torch.tensor(float(loop_config.alpha_init), dtype=torch.float32))
-        self.loop_transition_norm = _LoopedRMSNorm(hidden_size, eps=loop_config.rms_norm_eps)
+        try:
+            base_dev = next(base_model.parameters()).device
+        except StopIteration:
+            base_dev = torch.device("cpu")
+        self.loop_alpha = nn.Parameter(torch.tensor(float(loop_config.alpha_init), dtype=torch.float32, device=base_dev))
+        self.loop_transition_norm = _LoopedRMSNorm(hidden_size, eps=loop_config.rms_norm_eps).to(device=base_dev)
 
         self._active_num_loops = int(loop_config.default_num_loops)
         self._active_use_cache: bool | None = None
@@ -281,6 +285,8 @@ class LoopedDenseForConditionalGeneration(nn.Module):
                 True if use_cache_raw is None else bool(use_cache_raw)
             )
 
+            if self.loop_transition_norm.weight.device != h_pass1.device:
+                self.loop_transition_norm = self.loop_transition_norm.to(device=h_pass1.device)
             self._in_extra_pass = True
             try:
                 h_cur = h_pass1
