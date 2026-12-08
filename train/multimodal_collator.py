@@ -134,10 +134,9 @@ class VMEMultimodalCollator:
         pad_to_multiple_of: int = 8,
     ) -> None:
         self.processor = processor_or_tokenizer
-        self.tokenizer = getattr(processor_or_tokenizer, "tokenizer", processor_or_tokenizer)
-        self.has_image_processor = hasattr(processor_or_tokenizer, "image_processor") or (
-            hasattr(processor_or_tokenizer, "__call__") and hasattr(processor_or_tokenizer, "tokenizer")
-        )
+        inner_tok = getattr(processor_or_tokenizer, "tokenizer", None)
+        self.tokenizer = inner_tok if (inner_tok is not None and callable(inner_tok)) else processor_or_tokenizer
+        self.has_image_processor = getattr(processor_or_tokenizer, "image_processor", None) is not None
         self.max_seq_length = int(max_seq_length)
         self.template_style = template_style
         self.pad_to_multiple_of = int(pad_to_multiple_of)

@@ -1359,6 +1359,7 @@ class VME1LoopForConditionalGeneration(nn.Module):
             key_bits=turboquant_key_bits,
             value_bits=turboquant_value_bits,
         )
+        kwargs.pop("use_cache", None)
         for step in range(int(max_new_tokens)):
             step_in = cur_ids if step == 0 else cur_ids[:, -1:]
             step_kwargs = kwargs if step == 0 else {}

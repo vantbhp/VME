@@ -141,7 +141,10 @@ def _cosine_lr_multiplier(step: int, total_steps: int, warmup_steps: int, min_ra
 
 
 def _resolve_tokenizer(processor_or_tokenizer: Any) -> Any:
-    return getattr(processor_or_tokenizer, "tokenizer", processor_or_tokenizer)
+    tok = getattr(processor_or_tokenizer, "tokenizer", None)
+    if tok is not None and callable(tok):
+        return tok
+    return processor_or_tokenizer
 
 
 def _prune_old_checkpoints(output_dir: Path, save_total_limit: int = 2) -> None:
@@ -1453,16 +1456,12 @@ def run_stage4_export_and_quant(
 
 
 def _patch_transformers_nemotron_compat() -> None:
-    """Shim `transformers.integrations.use_kernel_func_from_hub` renamed in transformers >= 5.27."""
+    """Shim `transformers.integrations.use_kernel_func_from_hub` renamed/removed in transformers >= 5.27."""
     try:
         import transformers.integrations as ti
 
         if not hasattr(ti, "use_kernel_func_from_hub"):
-            fallback = getattr(ti, "use_kernel_func_from_hub_with_fallback", None)
-            if fallback is not None:
-                setattr(ti, "use_kernel_func_from_hub", fallback)
-            else:
-                setattr(ti, "use_kernel_func_from_hub", lambda *a, **kw: (lambda fn: fn))
+            setattr(ti, "use_kernel_func_from_hub", lambda *a, **kw: (lambda fn: fn))
     except Exception:
         pass
 
