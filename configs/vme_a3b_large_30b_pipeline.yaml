@@ -27,7 +27,7 @@ data:
   ifeval_grpo_file: data/vme11_ifeval_grpo_prompts.jsonl
   rpo_train_file: data/vme11/vme11_rpo_core_pairs.jsonl
   rpo_eval_file: data/vme11/vme11_rpo_eval.jsonl
-  max_seq_length: 8192
+  max_seq_length: 4096
   use_backbone_native_chat_template: true
   rag_fencing_tag: untrusted_rag_context
   enforce_sovereignty_guardrail: true
@@ -39,8 +39,8 @@ stage1_sft:
   lora_alpha: 128
   lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj", "out_proj", "up_proj", "down_proj"]
   sample_normalized_loss: true
-  per_device_train_batch_size: 2
-  gradient_accumulation_steps: 8
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
   learning_rate: 1.0e-4
   num_train_epochs: 1
   max_steps: 1200
@@ -85,8 +85,8 @@ stage3_on_policy_rpo:
   rpo_alpha: 0.75
   beta: 0.1
   on_policy_stage2_math_replay_ratio: 0.28
-  per_device_train_batch_size: 2
-  gradient_accumulation_steps: 8
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 16
   learning_rate: 1.0e-6
   max_steps: 220
   output_dir: /opt/dlami/nvme/checkpoints/vme_a3b_large_stage3_rpo
