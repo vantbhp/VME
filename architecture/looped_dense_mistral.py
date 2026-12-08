@@ -102,8 +102,11 @@ def resolve_decoder_layers(model: nn.Module) -> nn.ModuleList:
     candidates = [
         ("language_model", "model", "layers"),
         ("language_model", "layers"),
+        ("model", "language_model", "model", "layers"),
         ("model", "language_model", "layers"),
         ("model", "layers"),
+        ("base_model", "model", "model", "language_model", "model", "layers"),
+        ("base_model", "model", "model", "language_model", "layers"),
         ("base_model", "model", "language_model", "model", "layers"),
         ("base_model", "model", "language_model", "layers"),
         ("base_model", "model", "model", "layers"),
@@ -121,6 +124,17 @@ def resolve_decoder_layers(model: nn.Module) -> nn.ModuleList:
                 break
         if ok and isinstance(cur, nn.ModuleList) and len(cur) > 0:
             return cur
+    # Fallback recursive search skipping vision towers/encoders
+    best: nn.ModuleList | None = None
+    for name, mod in model.named_modules():
+        if isinstance(mod, nn.ModuleList) and name.endswith("layers") and len(mod) > 0:
+            low = name.lower()
+            if any(v in low for v in ("vision", "visual", "image", "audio", "speech")):
+                continue
+            if best is None or len(mod) > len(best):
+                best = mod
+    if best is not None:
+        return best
     raise AttributeError("Could not locate decoder `layers` ModuleList in model.")
 
 

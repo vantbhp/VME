@@ -1452,6 +1452,21 @@ def run_stage4_export_and_quant(
 # ---------------------------------------------------------------------------
 
 
+def _patch_transformers_nemotron_compat() -> None:
+    """Shim `transformers.integrations.use_kernel_func_from_hub` renamed in transformers >= 5.27."""
+    try:
+        import transformers.integrations as ti
+
+        if not hasattr(ti, "use_kernel_func_from_hub"):
+            fallback = getattr(ti, "use_kernel_func_from_hub_with_fallback", None)
+            if fallback is not None:
+                setattr(ti, "use_kernel_func_from_hub", fallback)
+            else:
+                setattr(ti, "use_kernel_func_from_hub", lambda *a, **kw: (lambda fn: fn))
+    except Exception:
+        pass
+
+
 def _load_backbone_for_contender(
     contender: str,
     cfg: dict[str, Any],
@@ -1464,7 +1479,10 @@ def _load_backbone_for_contender(
     freeze_loop_alpha: bool = False,
     gradient_checkpointing: bool | None = None,
 ) -> tuple[torch.nn.Module, Any]:
-    from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
+    from transformers import AutoModel, AutoModelForCausalLM, AutoModelForImageTextToText, AutoProcessor, AutoTokenizer
+
+    if contender == "vme_a3b_large":
+        _patch_transformers_nemotron_compat()
 
     m_cfg = cfg["model"]
     s1_cfg = cfg["stage1_sft"]
@@ -1482,22 +1500,23 @@ def _load_backbone_for_contender(
     if getattr(tok, "pad_token", None) is None and getattr(tok, "eos_token", None) is not None:
         tok.pad_token = tok.eos_token
 
-    try:
-        base = AutoModelForImageTextToText.from_pretrained(
-            base_id,
-            torch_dtype=dtype,
-            device_map=device_map,
-            trust_remote_code=trust_rc,
-            attn_implementation=str(m_cfg.get("attn_implementation", "sdpa")),
-        )
-    except Exception:
-        base = AutoModelForCausalLM.from_pretrained(
-            base_id,
-            torch_dtype=dtype,
-            device_map=device_map,
-            trust_remote_code=trust_rc,
-            attn_implementation=str(m_cfg.get("attn_implementation", "sdpa")),
-        )
+    base = None
+    last_err: Exception | None = None
+    for cls in (AutoModelForImageTextToText, AutoModelForCausalLM, AutoModel):
+        try:
+            base = cls.from_pretrained(
+                base_id,
+                torch_dtype=dtype,
+                device_map=device_map,
+                trust_remote_code=trust_rc,
+                attn_implementation=str(m_cfg.get("attn_implementation", "sdpa")),
+            )
+            break
+        except Exception as exc:
+            last_err = exc
+    if base is None:
+        assert last_err is not None
+        raise last_err
 
     use_gc = bool(s1_cfg.get("gradient_checkpointing", True)) if gradient_checkpointing is None else gradient_checkpointing
     if use_gc and hasattr(base, "gradient_checkpointing_enable"):
@@ -1580,8 +1599,9 @@ def run_preflight_check(
             default_num_loops=int(s1_cfg["model"].get("num_loops", 2)),
             alpha_init=float(s1_cfg["model"].get("alpha_init", 0.0)),
         )
-        model: torch.nn.Module = VME1LoopForConditionalGeneration.from_base_model(
-            loop_cfg,
+        model: torch.nn.Module = VME1LoopForConditionalGeneration.from_base_pretrained(
+            base_id,
+            loop_config=loop_cfg,
             torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
             device_map="cuda:0" if torch.cuda.is_available() else None,
         )
