@@ -1480,6 +1480,13 @@ def _patch_transformers_nemotron_compat() -> None:
                     kwargs["inputs_embeds"] = kwargs.pop("input_embeds")
                 if "past_key_values" in kwargs and "cache" in sig_params and "past_key_values" not in sig_params:
                     kwargs["cache"] = kwargs.pop("past_key_values")
+                c_obj = kwargs.get("cache")
+                if c_obj is not None and not hasattr(c_obj, "get_query_offset"):
+                    setattr(
+                        c_obj,
+                        "get_query_offset",
+                        lambda layer_idx=0, _c=c_obj: int(_c.get_seq_length(layer_idx)) if hasattr(_c, "get_seq_length") else 0,
+                    )
                 if not has_var_kw:
                     kwargs = {k: v for k, v in kwargs.items() if k in sig_params}
                 return orig_ccm(*args, **kwargs)
