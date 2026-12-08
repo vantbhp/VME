@@ -39,8 +39,8 @@ training:
 qat:
   enabled: true
   loss_type: dual_pass_kl
-  steps: 750
-  min_steps: 500
+  steps: 150
+  min_steps: 100
   max_steps: 1000
   pass1_kl_weight: 0.5
   pass2_kl_weight: 0.5

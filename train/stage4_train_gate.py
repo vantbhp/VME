@@ -286,6 +286,62 @@ def _extract_pass1_features_from_jsonl(
     return torch.stack(feats), torch.tensor(labels, dtype=torch.float32), p1_flags, p2_flags
 
 
+def _generate_gate_oracle_traces_if_missing(
+    vme_model: VME1LoopForConditionalGeneration,
+    tokenizer: Any,
+    cfg: dict[str, Any],
+) -> None:
+    """Auto-generate genuine Pass-1 vs Pass-2 oracle traces on GPU if trace JSONLs do not exist yet."""
+    oracle_p = Path(cfg["data"]["oracle_trace_file"])
+    eval_p = Path(cfg["data"]["eval_trace_file"])
+    if oracle_p.is_file() and eval_p.is_file():
+        return
+
+    from architecture.prompt_format import VME11_END_TURN, format_gemma4_native_prompt
+    from data_factory.council_3_teachers import answers_equivalent, extract_final_answer
+
+    logger.info("Oracle trace files missing (%s / %s) — generating live Pass-1 vs Pass-2 traces on GPU...", oracle_p, eval_p)
+    sources = [Path("eval/ams_olympiad_eval.jsonl"), Path("data/vme11/vme11_grpo_prompts.jsonl")]
+    pool: list[dict[str, Any]] = []
+    for sp in sources:
+        if sp.is_file():
+            for line in sp.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                gt = str(rec.get("ground_truth") or rec.get("answer") or "").strip()
+                if gt and rec.get("prompt"):
+                    pool.append({"id": str(rec.get("id", len(pool))), "prompt": str(rec["prompt"]), "gt": gt})
+                if len(pool) >= 60:
+                    break
+        if len(pool) >= 60:
+            break
+
+    device = next(vme_model.parameters()).device
+    vme_model.eval()
+    traces: list[dict[str, Any]] = []
+    for idx, item in enumerate(pool):
+        fmt = format_gemma4_native_prompt(item["prompt"], output_mode="tutor", add_generation_prompt=True, lock_core_policy=True)
+        enc = tokenizer(fmt, return_tensors="pt", truncation=True, max_length=1024).to(device)
+        p_len = int(enc["input_ids"].shape[1])
+        with torch.no_grad():
+            g1 = vme_model.generate(input_ids=enc["input_ids"], max_new_tokens=384, do_sample=False, num_loops=1)
+            g2 = vme_model.generate(input_ids=enc["input_ids"], max_new_tokens=384, do_sample=False, num_loops=2)
+        t1 = tokenizer.decode(g1[0, p_len:], skip_special_tokens=True).replace(VME11_END_TURN, "").strip()
+        t2 = tokenizer.decode(g2[0, p_len:], skip_special_tokens=True).replace(VME11_END_TURN, "").strip()
+        p1_ok = bool(answers_equivalent(extract_final_answer(t1), item["gt"]))
+        p2_ok = bool(answers_equivalent(extract_final_answer(t2), item["gt"]))
+        traces.append({"id": item["id"], "prompt": fmt, "ground_truth": item["gt"], "pass1_correct": p1_ok, "pass2_correct": p2_ok})
+        if (idx + 1) % 15 == 0 or (idx + 1) == len(pool):
+            logger.info("Generated %d/%d Stage-4 oracle traces (p1_ok=%d p2_ok=%d)", idx + 1, len(pool), sum(r["pass1_correct"] for r in traces), sum(r["pass2_correct"] for r in traces))
+
+    split_at = max(1, int(len(traces) * 0.75))
+    oracle_p.parent.mkdir(parents=True, exist_ok=True)
+    eval_p.parent.mkdir(parents=True, exist_ok=True)
+    oracle_p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in traces[:split_at]) + "\n", encoding="utf-8")
+    eval_p.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in traces[split_at:]) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Stage 4 Adaptive Gate Training & HF Packaging.")
     parser.add_argument("--config", default="configs/stage4_gate.yaml")
@@ -313,6 +369,8 @@ def main() -> int:
         init_ckpt,
         torch_dtype=torch.bfloat16 if torch.cuda.is_available() else torch.float32,
     )
+
+    _generate_gate_oracle_traces_if_missing(vme_model, tokenizer, cfg)
 
     train_feats, train_labels, _, _ = _extract_pass1_features_from_jsonl(
         vme_model, tokenizer, cfg["data"]["oracle_trace_file"]

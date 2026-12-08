@@ -1279,14 +1279,15 @@ def run_stage4_export_and_quant(
         bf16_dir = release_dir / "VME-1.0-Final-BF16"
         gguf_dir = release_dir / "gguf"
         llama_cpp_dir = _resolve_llama_cpp_dir(s4_cfg)
+        quant_bin = _resolve_llama_quantize_bin(llama_cpp_dir)
         base_gguf = gguf_dir / "VME-1.1-bf16.gguf"
-        looped_gguf = gguf_dir / "VME-1.1-bf16-Looped.gguf"
+        q4_base_gguf = gguf_dir / "VME-1.1-Q4_K_M.gguf"
+        q4_looped_gguf = gguf_dir / "VME-1.1-Q4_K_M-Looped.gguf"
+        q8_base_gguf = gguf_dir / "VME-1.1-Q8_0.gguf"
+        q8_looped_gguf = gguf_dir / "VME-1.1-Q8_0-Looped.gguf"
         converter = llama_cpp_dir / "convert_hf_to_gguf.py"
-        vme_modules_path = (
-            bf16_dir / "vme_loop_modules.safetensors"
-            if (bf16_dir / "vme_loop_modules.safetensors").is_file()
-            else (bf16_dir / "vme_loop_modules.pt")
-        )
+        vme_modules_path = bf16_dir / "vme_loop_modules.safetensors"
+        base_proc = "/mnt/ramdisk/models/gemma-4-12B" if Path("/mnt/ramdisk/models/gemma-4-12B").is_dir() else "google/gemma-4-12B"
 
         cmds = [
             [sys.executable, "-m", "train.stage4_train_gate", "--config", str(s4_cfg_path), "--skip-gate-check"],
@@ -1298,12 +1299,17 @@ def run_stage4_export_and_quant(
                 str(bf16_dir),
                 "--release-root",
                 str(release_dir),
+                "--calib-jsonl",
+                "data/vme11/vme11_grpo_prompts.jsonl",
+                "--base-processor-id",
+                base_proc,
                 "--qat-steps",
-                str(int(s4_cfg.get("qat", {}).get("steps", 750))),
+                str(int(s4_cfg.get("qat", {}).get("steps", 150))),
                 "--report-out",
                 str(release_dir / "vme11_stage4_quant_report.json"),
             ],
             [sys.executable, str(converter), str(bf16_dir), "--outfile", str(base_gguf), "--outtype", "bf16"],
+            [str(quant_bin), str(base_gguf), str(q4_base_gguf), "Q4_K_M"],
             [
                 sys.executable,
                 "-m",
@@ -1311,13 +1317,30 @@ def run_stage4_export_and_quant(
                 "--arch",
                 "gemma4",
                 "--input-gguf",
-                str(base_gguf),
+                str(q4_base_gguf),
                 "--vme-modules",
                 str(vme_modules_path),
                 "--llama-cpp-dir",
                 str(llama_cpp_dir),
                 "--output-gguf",
-                str(looped_gguf),
+                str(q4_looped_gguf),
+                "--embed-vme11-chat-template",
+            ],
+            [str(quant_bin), str(base_gguf), str(q8_base_gguf), "Q8_0"],
+            [
+                sys.executable,
+                "-m",
+                "deploy.llama_cpp_looped.export_vme_looped_gguf",
+                "--arch",
+                "gemma4",
+                "--input-gguf",
+                str(q8_base_gguf),
+                "--vme-modules",
+                str(vme_modules_path),
+                "--llama-cpp-dir",
+                str(llama_cpp_dir),
+                "--output-gguf",
+                str(q8_looped_gguf),
                 "--embed-vme11-chat-template",
             ],
             [
@@ -1327,9 +1350,9 @@ def run_stage4_export_and_quant(
                 "--llama-cpp-dir",
                 str(llama_cpp_dir),
                 "--unpatched-gguf",
-                str(base_gguf),
+                str(q4_base_gguf),
                 "--looped-gguf",
-                str(looped_gguf),
+                str(q4_looped_gguf),
                 "--output-json",
                 str(release_dir / "vme11_looped_gguf_parity.json"),
             ],
@@ -1353,14 +1376,14 @@ def run_stage4_export_and_quant(
     quants = list(s4.get("target_gguf_quants", ["Q4_K_M"]))
 
     if contender == "vme_ltf_large":
-        bf16_gguf = out_dir / "VME-LTF-Large-1.0-bf16.gguf"
+        bf16_gguf = out_dir / "VME-LTF-Large-1.1-bf16.gguf"
         cmds: list[list[str]] = [
             [sys.executable, str(converter), str(s3_final), "--outfile", str(bf16_gguf), "--outtype", "bf16"],
         ]
         quant_outputs: list[tuple[str, Path, Path]] = []
         for q in quants:
-            q_gguf = out_dir / f"VME-LTF-Large-1.0-{q}.gguf"
-            q_looped = final_dir / f"VME-LTF-Large-1.0-{q}-Looped.gguf"
+            q_gguf = out_dir / f"VME-LTF-Large-1.1-{q}.gguf"
+            q_looped = final_dir / f"VME-LTF-Large-1.1-{q}-Looped.gguf"
             quant_outputs.append((q, q_gguf, q_looped))
             cmds.append([str(quant_bin), str(bf16_gguf), str(q_gguf), str(q)])
             cmds.append(
