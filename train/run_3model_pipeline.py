@@ -1470,10 +1470,18 @@ def _patch_transformers_nemotron_compat() -> None:
 
         orig_ccm = getattr(mu, "create_causal_mask", None)
         if orig_ccm is not None and not getattr(orig_ccm, "_vme_compat_wrapped", False):
+            import inspect as _inspect
+
+            sig_params = _inspect.signature(orig_ccm).parameters
+            has_var_kw = any(p.kind == _inspect.Parameter.VAR_KEYWORD for p in sig_params.values())
 
             def _compat_ccm(*args: Any, **kwargs: Any) -> Any:
-                if "input_embeds" in kwargs and "inputs_embeds" not in kwargs:
+                if "input_embeds" in kwargs and "inputs_embeds" not in kwargs and "inputs_embeds" in sig_params:
                     kwargs["inputs_embeds"] = kwargs.pop("input_embeds")
+                if "past_key_values" in kwargs and "cache" in sig_params and "past_key_values" not in sig_params:
+                    kwargs["cache"] = kwargs.pop("past_key_values")
+                if not has_var_kw:
+                    kwargs = {k: v for k, v in kwargs.items() if k in sig_params}
                 return orig_ccm(*args, **kwargs)
 
             _compat_ccm._vme_compat_wrapped = True  # type: ignore[attr-defined]
