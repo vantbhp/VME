@@ -1701,12 +1701,28 @@ def _load_backbone_for_contender(
                 base.language_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
                 gc_enabled = True
             except Exception as lm_gc_err:
-                logger.warning("language_model gradient_checkpointing_enable unsupported (%s); continuing without GC.", lm_gc_err)
-        if gc_enabled and hasattr(base, "enable_input_require_grads"):
-            try:
-                base.enable_input_require_grads()
-            except Exception:
-                pass
+                logger.warning("language_model gradient_checkpointing_enable unsupported (%s); activating per-layer GC.", lm_gc_err)
+        if not gc_enabled:
+            import functools as _ft
+            from torch.utils.checkpoint import checkpoint as _torch_ckpt
+
+            ckpt_fn = _ft.partial(_torch_ckpt, use_reentrant=False)
+            gc_layers = 0
+            for mod in base.modules():
+                if hasattr(mod, "gradient_checkpointing") and type(mod).__name__.endswith(("Block", "Layer", "DecoderLayer")):
+                    mod.gradient_checkpointing = True
+                    mod._gradient_checkpointing_func = ckpt_fn
+                    gc_layers += 1
+            if gc_layers > 0:
+                gc_enabled = True
+                logger.info("Activated direct per-layer gradient checkpointing on %d blocks.", gc_layers)
+        if gc_enabled:
+            for target_m in (base, getattr(base, "language_model", None)):
+                if target_m is not None and hasattr(target_m, "enable_input_require_grads"):
+                    try:
+                        target_m.enable_input_require_grads()
+                    except Exception:
+                        pass
 
     if contender == "vme_a3b_large":
         _install_nemotron_omni_text_dispatch(base)
