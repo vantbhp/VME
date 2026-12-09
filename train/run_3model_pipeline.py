@@ -1443,12 +1443,12 @@ def run_stage4_export_and_quant(
         }
 
     if contender == "vme_a3b_large":
-        bf16_gguf = out_dir / "VME-A3B-Large-1.0-bf16.gguf"
+        bf16_gguf = out_dir / "VME-A3B-Large-1.1-bf16.gguf"
         gguf_cmds: list[list[str]] = [
             [sys.executable, str(converter), str(s3_final), "--outfile", str(bf16_gguf), "--outtype", "bf16"],
         ]
         for q in quants:
-            q_gguf = final_dir / f"VME-A3B-Large-1.0-{q}.gguf"
+            q_gguf = final_dir / f"VME-A3B-Large-1.1-{q}.gguf"
             gguf_cmds.append([str(quant_bin), str(bf16_gguf), str(q_gguf), str(q)])
         if dry_run:
             return {

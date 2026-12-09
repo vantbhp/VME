@@ -191,10 +191,10 @@ class VMEMultimodalCollator:
         )
         if has_image and hasattr(self.processor, "apply_chat_template"):
             msgs_prefix = [
-                {"role": "system", "content": [{"type": "text", "text": sys_txt}]},
+                {"role": "system", "content": sys_txt},
                 {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": user_txt}]},
             ]
-            msgs_full = msgs_prefix + [{"role": "assistant", "content": [{"type": "text", "text": response}]}]
+            msgs_full = msgs_prefix + [{"role": "assistant", "content": response}]
             try:
                 prefix = self.processor.apply_chat_template(msgs_prefix, tokenize=False, add_generation_prompt=True)
                 full_text = self.processor.apply_chat_template(msgs_full, tokenize=False, add_generation_prompt=False)
