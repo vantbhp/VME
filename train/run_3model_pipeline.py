@@ -1752,14 +1752,18 @@ def _load_backbone_for_contender(
             if lora_target_modules is not None
             else s1_cfg.get("lora_target_modules", ["q_proj", "k_proj", "v_proj", "o_proj"])
         )
-        lora_cfg = LoraConfig(
-            r=r_val,
-            lora_alpha=a_val,
-            lora_dropout=0.05,
-            bias="none",
-            target_modules=targets,
-            task_type=TaskType.CAUSAL_LM,
-        )
+        lora_exclude = s1_cfg.get("lora_exclude_modules", None)
+        lora_kwargs: dict[str, Any] = {
+            "r": r_val,
+            "lora_alpha": a_val,
+            "lora_dropout": 0.05,
+            "bias": "none",
+            "target_modules": targets,
+            "task_type": TaskType.CAUSAL_LM,
+        }
+        if lora_exclude:
+            lora_kwargs["exclude_modules"] = lora_exclude
+        lora_cfg = LoraConfig(**lora_kwargs)
         base = get_peft_model(base, lora_cfg)
 
     if contender == "vme_ltf_large":

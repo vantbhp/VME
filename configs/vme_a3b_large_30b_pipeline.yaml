@@ -38,9 +38,10 @@ stage1_sft:
   lora_r: 64
   lora_alpha: 128
   lora_target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj", "out_proj", "up_proj", "down_proj"]
+  lora_exclude_modules: ".*\\.experts\\..*"
   sample_normalized_loss: true
-  per_device_train_batch_size: 1
-  gradient_accumulation_steps: 16
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
   learning_rate: 1.0e-4
   num_train_epochs: 1
   max_steps: 1200
