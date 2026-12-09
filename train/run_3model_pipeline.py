@@ -1499,6 +1499,38 @@ def _patch_transformers_nemotron_compat() -> None:
     except Exception:
         pass
     try:
+        import transformers.integrations.hub_kernels as hk
+
+        orig_llk = getattr(hk, "lazy_load_kernel", None)
+        if orig_llk is not None and not getattr(orig_llk, "_vme_mamba_wrapped", False):
+            def _compat_lazy_load_kernel(kernel_name: str, *args: Any, **kwargs: Any) -> Any:
+                res = orig_llk(kernel_name, *args, **kwargs)
+                if res is not None:
+                    return res
+                norm = str(kernel_name).strip().lower().replace("_", "-")
+                if norm == "causal-conv1d":
+                    try:
+                        import causal_conv1d
+
+                        return causal_conv1d
+                    except Exception:
+                        return None
+                if norm == "mamba-ssm":
+                    try:
+                        import mamba_ssm
+                        import mamba_ssm.ops.triton.selective_state_update  # noqa: F401
+                        import mamba_ssm.ops.triton.ssd_combined  # noqa: F401
+
+                        return mamba_ssm
+                    except Exception:
+                        return None
+                return None
+
+            _compat_lazy_load_kernel._vme_mamba_wrapped = True  # type: ignore[attr-defined]
+            hk.lazy_load_kernel = _compat_lazy_load_kernel  # type: ignore[assignment]
+    except Exception:
+        pass
+    try:
         import transformers.masking_utils as mu
 
         orig_ccm = getattr(mu, "create_causal_mask", None)
