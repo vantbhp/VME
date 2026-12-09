@@ -206,6 +206,7 @@ def query_openai_chat(
         "messages": [{"role": "user", "content": content}],
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "stop": ["<end_of_turn>", "<turn|>", "<|im_end|>", "<start_of_turn>user", "</s>"],
     }
     t0 = time.perf_counter()
     resp = client.post(url, headers=headers, json=payload, timeout=180.0)
