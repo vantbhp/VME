@@ -1528,6 +1528,12 @@ def _patch_transformers_nemotron_compat() -> None:
 
             _compat_lazy_load_kernel._vme_mamba_wrapped = True  # type: ignore[attr-defined]
             hk.lazy_load_kernel = _compat_lazy_load_kernel  # type: ignore[assignment]
+            try:
+                import transformers.integrations as ti_mod
+
+                setattr(ti_mod, "lazy_load_kernel", _compat_lazy_load_kernel)
+            except Exception:
+                pass
     except Exception:
         pass
     try:
