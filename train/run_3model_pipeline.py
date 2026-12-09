@@ -1717,12 +1717,26 @@ def _load_backbone_for_contender(
                 gc_enabled = True
                 logger.info("Activated direct per-layer gradient checkpointing on %d blocks.", gc_layers)
         if gc_enabled:
-            for target_m in (base, getattr(base, "language_model", None)):
-                if target_m is not None and hasattr(target_m, "enable_input_require_grads"):
-                    try:
-                        target_m.enable_input_require_grads()
-                    except Exception:
-                        pass
+            if contender == "vme_a3b_large":
+                # Nemotron-3 Omni assigns `inputs_embeds[selected] = ...` in-place;
+                # return a non-leaf tensor with requires_grad=True so both GC and in-place scatter work.
+                lm = getattr(base, "language_model", base)
+                get_emb = getattr(lm, "get_input_embeddings", None)
+                emb_mod = get_emb() if callable(get_emb) else None
+                if emb_mod is not None:
+                    def _non_leaf_grad_hook(_mod: Any, _inp: Any, out: Any) -> Any:
+                        if isinstance(out, torch.Tensor):
+                            return out.detach().requires_grad_(True) + 0.0
+                        return out
+
+                    emb_mod.register_forward_hook(_non_leaf_grad_hook)
+            else:
+                for target_m in (base, getattr(base, "language_model", None)):
+                    if target_m is not None and hasattr(target_m, "enable_input_require_grads"):
+                        try:
+                            target_m.enable_input_require_grads()
+                        except Exception:
+                            pass
 
     if contender == "vme_a3b_large":
         _install_nemotron_omni_text_dispatch(base)
