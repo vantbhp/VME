@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from torch.utils.data import Dataset, Sampler
 
 from architecture.prompt_format import (
@@ -237,6 +237,12 @@ class VMEMultimodalCollator:
             full_texts.append(full)
 
         if has_any_image and len(images) == len(batch):
+            # Ensure uniform (W, H) across multi-image batches via aspect-preserving pad so
+            # dynamic-resolution processors (e.g. Nemotron-3 Omni) can stack pixel_values cleanly.
+            if len(images) > 1 and len({im.size for im in images}) > 1:
+                target_w = min(768, max(im.size[0] for im in images))
+                target_h = min(768, max(im.size[1] for im in images))
+                images = [ImageOps.pad(im, (target_w, target_h), color=(255, 255, 255)) for im in images]
             # Pure multimodal batch -> single vectorized AutoProcessor call with pixel_values.
             # Transformers >= 5.x (e.g. gemma4_unified) expects nested `[[img], [img]]` per sample.
             nested_images = [[im] for im in images]
