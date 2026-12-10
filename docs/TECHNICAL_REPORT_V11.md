@@ -3,7 +3,7 @@
 > **Author:** Van Le (`vantbhp`, ORCID [`0009-0005-3514-106X`](https://orcid.org/0009-0005-3514-106X))
 > **Date:** December 10, 2026
 > **Code & Logs:** [`github.com/vantbhp/VME`](https://github.com/vantbhp/VME) *(automatic 301 redirect preserved from `vantbhp/VME-1.0`)*
-> **Zenodo Concept DOI:** [`10.5281/zenodo.24903720`](https://doi.org/10.5281/zenodo.24903720) *(v1.0 snapshot: [`10.5281/zenodo.24903721`](https://doi.org/10.5281/zenodo.24903721))*
+> **Zenodo v1.1 DOI:** [`10.5281/zenodo.25039300`](https://doi.org/10.5281/zenodo.25039300) · **Concept DOI:** [`10.5281/zenodo.24903720`](https://doi.org/10.5281/zenodo.24903720) *(v1.0: [`10.5281/zenodo.24903721`](https://doi.org/10.5281/zenodo.24903721))*
 > **HF Collection:** [`VME-1.1 Model Family`](https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0)
 > **PDF Preprint:** [`paper/VME-1.1_Technical_Report.pdf`](../paper/VME-1.1_Technical_Report.pdf)
 

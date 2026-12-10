@@ -2,8 +2,11 @@ cff-version: 1.2.0
 title: "VME-1.1 Model Family: Controlled Architectural Comparison of Looped Dense Transformers and Hybrid Mamba-MoE for Vietnamese Multimodal Education"
 message: "If you use VME-1.0, the VME-1.1 Model Family (VME-1.1, VME-LTF-Large-1.1, VME-A3B-Large-1.1), or our open Vietnamese STEM/Security/Sovereignty benchmarks, please cite this work."
 type: software
-doi: "10.5281/zenodo.24903720"
+doi: "10.5281/zenodo.25039300"
 identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25039300"
+    description: "Zenodo v1.1.0 Technical Report & 6-Report Evaluation Snapshot (VME-1.1 Model Family)"
   - type: doi
     value: "10.5281/zenodo.24903720"
     description: "Zenodo Concept DOI (all versions, incl. VME-1.0 & VME-1.1)"

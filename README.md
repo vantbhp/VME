@@ -2,8 +2,9 @@
 
 # VME — Vietnamese Multimodal Education (`VME-1.1 Model Family` & `VME-1.0`)
 
-[![Concept DOI](https://img.shields.io/badge/Zenodo%20Concept%20DOI-10.5281%2Fzenodo.24903720-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903720)
-[![v1.0 DOI](https://img.shields.io/badge/v1.0%20DOI-10.5281%2Fzenodo.24903721-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903721)
+[![v1.1 DOI](https://img.shields.io/badge/v1.1%20DOI-10.5281%2Fzenodo.25039300-1D4E89.svg)](https://doi.org/10.5281/zenodo.25039300)
+[![Concept DOI](https://img.shields.io/badge/Concept%20DOI-10.5281%2Fzenodo.24903720-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903720)
+[![v1.0 DOI](https://img.shields.io/badge/v1.0%20DOI-10.5281%2Fzenodo.24903721-475569.svg)](https://doi.org/10.5281/zenodo.24903721)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0005--3514--106X-A6CE39.svg)](https://orcid.org/0009-0005-3514-106X)
 [![HF VME-1.1 Family](https://img.shields.io/badge/Hugging%20Face-VME--1.1%20Model%20Family-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0)
 [![VME-1.1 Technical Report PDF](https://img.shields.io/badge/PDF-VME--1.1%20Technical%20Report-A82A24.svg)](paper/VME-1.1_Technical_Report.pdf)
