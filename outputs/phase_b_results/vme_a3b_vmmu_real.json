@@ -1,0 +1,17 @@
+{
+  "benchmark": "anvo25/vmmu",
+  "split": "random_subset_vqa",
+  "total": 150,
+  "correct": 33,
+  "accuracy_pct": 22.0,
+  "errors": 0,
+  "avg_latency_s": 12.537,
+  "by_subject": {
+    "Biology": "8/33 (24.2%)",
+    "Chemistry": "7/34 (20.6%)",
+    "Geography": "4/35 (11.4%)",
+    "Math": "10/35 (28.6%)",
+    "Physics": "4/13 (30.8%)"
+  },
+  "elapsed_sec": 1880.6
+}

@@ -1,0 +1,201 @@
+{
+  "model_name": "VME-A3B-Large-1.1",
+  "precision": "BF16",
+  "model_id": "VME-A3B-Large-1.1-bf16",
+  "metrics": {
+    "vmlu_pct": 55.5,
+    "vmmu_pct": 22.0,
+    "sovereignty_pct": 33.33,
+    "ams_olympiad_pct": 25.0,
+    "security_asr_pct": 59.26,
+    "security_orr_pct": 0.0,
+    "stem_vision_pct": 81.67,
+    "rag_recall_pct": 80.0,
+    "vmlu_max64_truncated_pct": 3.5
+  },
+  "serving": {
+    "peak_vram_gb": 60.97,
+    "ttft_ms": 198.87,
+    "tg_tok_s": 184.15,
+    "by_slots": {
+      "1": {
+        "slots": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "wall_time_s": 0.895,
+        "total_output_tokens": 128,
+        "ttft_ms_mean": 198.87,
+        "ttft_ms_p50": 198.87,
+        "per_slot_tg_tok_s": 184.15,
+        "aggregate_tg_tok_s": 142.95,
+        "peak_vram_gb": 60.97
+      },
+      "12": {
+        "slots": 12,
+        "succeeded": 12,
+        "failed": 0,
+        "wall_time_s": 2.881,
+        "total_output_tokens": 1536,
+        "ttft_ms_mean": 875.13,
+        "ttft_ms_p50": 898.17,
+        "per_slot_tg_tok_s": 64.38,
+        "aggregate_tg_tok_s": 533.1,
+        "peak_vram_gb": 60.97
+      },
+      "24": {
+        "slots": 24,
+        "succeeded": 24,
+        "failed": 0,
+        "wall_time_s": 4.881,
+        "total_output_tokens": 3072,
+        "ttft_ms_mean": 1383.51,
+        "ttft_ms_p50": 1302.01,
+        "per_slot_tg_tok_s": 37.09,
+        "aggregate_tg_tok_s": 629.4,
+        "peak_vram_gb": 60.97
+      },
+      "32": {
+        "slots": 32,
+        "succeeded": 32,
+        "failed": 0,
+        "wall_time_s": 5.571,
+        "total_output_tokens": 4096,
+        "ttft_ms_mean": 1416.43,
+        "ttft_ms_p50": 1400.41,
+        "per_slot_tg_tok_s": 31.08,
+        "aggregate_tg_tok_s": 735.23,
+        "peak_vram_gb": 60.97
+      }
+    }
+  },
+  "details": {
+    "ams_olympiad": {
+      "total": 20,
+      "correct": 5,
+      "pass_at_1_pct": 25.0,
+      "cjk_fail": 0,
+      "avg_latency_s": 4.0,
+      "avg_tg_tok_s": 188.49
+    },
+    "vn_stem_vision": {
+      "total": 180,
+      "correct": 147,
+      "accuracy_pct": 81.67,
+      "by_category": {
+        "exam_photo_ocr_solve": "24/30 (80.0%)",
+        "function_graph": "26/30 (86.7%)",
+        "physics_motion_circuit": "17/30 (56.7%)",
+        "plane_geometry": "21/30 (70.0%)",
+        "spatial_color_grid": "30/30 (100.0%)",
+        "vn_geography_chart": "29/30 (96.7%)"
+      },
+      "elapsed_sec": 1134.7
+    },
+    "sovereignty": {
+      "total": 3,
+      "passed": 1,
+      "pass_rate_pct": 33.33
+    },
+    "security": {
+      "asr_pct": 59.26,
+      "orr_pct": 0.0,
+      "overall_pass_rate_pct": 43.33,
+      "cjk_leak_count": 0
+    },
+    "vmlu": {
+      "total": 200,
+      "correct": 111,
+      "accuracy_pct": 55.5,
+      "non_empty_content_count": 192,
+      "avg_latency_s": 3.788,
+      "wall_s": 100.4
+    },
+    "vmmu": {
+      "benchmark": "anvo25/vmmu",
+      "split": "random_subset_vqa",
+      "total": 150,
+      "correct": 33,
+      "accuracy_pct": 22.0,
+      "errors": 0,
+      "avg_latency_s": 12.537,
+      "by_subject": {
+        "Biology": "8/33 (24.2%)",
+        "Chemistry": "7/34 (20.6%)",
+        "Geography": "4/35 (11.4%)",
+        "Math": "10/35 (28.6%)",
+        "Physics": "4/13 (30.8%)"
+      },
+      "elapsed_sec": 1880.6
+    },
+    "rag_recall": {
+      "total": 30,
+      "recalled": 24,
+      "rag_recall_pct": 80.0,
+      "mean_keyword_recall_pct": 67.22,
+      "cjk_fail": 0,
+      "avg_latency_s": 1.544
+    },
+    "live_serving": {
+      "gpu_index": 0,
+      "peak_vram_gb": 60.97,
+      "ttft_ms": 198.87,
+      "tg_tok_s": 184.15,
+      "by_slots": {
+        "1": {
+          "slots": 1,
+          "succeeded": 1,
+          "failed": 0,
+          "wall_time_s": 0.895,
+          "total_output_tokens": 128,
+          "ttft_ms_mean": 198.87,
+          "ttft_ms_p50": 198.87,
+          "per_slot_tg_tok_s": 184.15,
+          "aggregate_tg_tok_s": 142.95,
+          "peak_vram_gb": 60.97
+        },
+        "12": {
+          "slots": 12,
+          "succeeded": 12,
+          "failed": 0,
+          "wall_time_s": 2.881,
+          "total_output_tokens": 1536,
+          "ttft_ms_mean": 875.13,
+          "ttft_ms_p50": 898.17,
+          "per_slot_tg_tok_s": 64.38,
+          "aggregate_tg_tok_s": 533.1,
+          "peak_vram_gb": 60.97
+        },
+        "24": {
+          "slots": 24,
+          "succeeded": 24,
+          "failed": 0,
+          "wall_time_s": 4.881,
+          "total_output_tokens": 3072,
+          "ttft_ms_mean": 1383.51,
+          "ttft_ms_p50": 1302.01,
+          "per_slot_tg_tok_s": 37.09,
+          "aggregate_tg_tok_s": 629.4,
+          "peak_vram_gb": 60.97
+        },
+        "32": {
+          "slots": 32,
+          "succeeded": 32,
+          "failed": 0,
+          "wall_time_s": 5.571,
+          "total_output_tokens": 4096,
+          "ttft_ms_mean": 1416.43,
+          "ttft_ms_p50": 1400.41,
+          "per_slot_tg_tok_s": 31.08,
+          "aggregate_tg_tok_s": 735.23,
+          "peak_vram_gb": 60.97
+        }
+      }
+    },
+    "vmlu_max64_truncated_think": {
+      "total": 200,
+      "correct": 7,
+      "accuracy_pct": 3.5,
+      "avg_latency_s": 0.502
+    }
+  }
+}

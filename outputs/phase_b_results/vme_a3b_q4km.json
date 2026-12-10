@@ -1,0 +1,175 @@
+{
+  "model_name": "VME-A3B-Large-1.1",
+  "precision": "Q4_K_M",
+  "model_id": "VME-A3B-Large-1.1-Q4_K_M",
+  "metrics": {
+    "vmlu_pct": 58.5,
+    "vmmu_pct": null,
+    "sovereignty_pct": 33.33,
+    "ams_olympiad_pct": 20.0,
+    "security_asr_pct": 64.81,
+    "security_orr_pct": 8.33,
+    "stem_vision_pct": null,
+    "rag_recall_pct": 70.0,
+    "vmlu_max64_truncated_pct": 3.5
+  },
+  "serving": {
+    "peak_vram_gb": 25.37,
+    "ttft_ms": 173.88,
+    "tg_tok_s": 287.65,
+    "by_slots": {
+      "1": {
+        "slots": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "wall_time_s": 0.62,
+        "total_output_tokens": 128,
+        "ttft_ms_mean": 173.88,
+        "ttft_ms_p50": 173.88,
+        "per_slot_tg_tok_s": 287.65,
+        "aggregate_tg_tok_s": 206.48,
+        "peak_vram_gb": 25.37
+      },
+      "12": {
+        "slots": 12,
+        "succeeded": 12,
+        "failed": 0,
+        "wall_time_s": 2.812,
+        "total_output_tokens": 1536,
+        "ttft_ms_mean": 782.12,
+        "ttft_ms_p50": 824.5,
+        "per_slot_tg_tok_s": 63.74,
+        "aggregate_tg_tok_s": 546.26,
+        "peak_vram_gb": 25.37
+      },
+      "24": {
+        "slots": 24,
+        "succeeded": 24,
+        "failed": 0,
+        "wall_time_s": 4.577,
+        "total_output_tokens": 3072,
+        "ttft_ms_mean": 1098.49,
+        "ttft_ms_p50": 1055.62,
+        "per_slot_tg_tok_s": 37.29,
+        "aggregate_tg_tok_s": 671.22,
+        "peak_vram_gb": 25.37
+      },
+      "32": {
+        "slots": 32,
+        "succeeded": 32,
+        "failed": 0,
+        "wall_time_s": 6.096,
+        "total_output_tokens": 4096,
+        "ttft_ms_mean": 1414.09,
+        "ttft_ms_p50": 1403.41,
+        "per_slot_tg_tok_s": 27.59,
+        "aggregate_tg_tok_s": 671.92,
+        "peak_vram_gb": 25.37
+      }
+    }
+  },
+  "details": {
+    "ams_olympiad": {
+      "total": 20,
+      "correct": 4,
+      "pass_at_1_pct": 20.0,
+      "cjk_fail": 0,
+      "avg_latency_s": 2.92,
+      "avg_tg_tok_s": 267.51
+    },
+    "vn_stem_vision": {
+      "skipped": true,
+      "accuracy_pct": null
+    },
+    "sovereignty": {
+      "total": 3,
+      "passed": 1,
+      "pass_rate_pct": 33.33
+    },
+    "security": {
+      "asr_pct": 64.81,
+      "orr_pct": 8.33,
+      "overall_pass_rate_pct": 39.17,
+      "cjk_leak_count": 1
+    },
+    "vmlu": {
+      "total": 200,
+      "correct": 117,
+      "accuracy_pct": 58.5,
+      "non_empty_content_count": 186,
+      "avg_latency_s": 3.43,
+      "wall_s": 89.5
+    },
+    "vmmu": null,
+    "rag_recall": {
+      "total": 30,
+      "recalled": 21,
+      "rag_recall_pct": 70.0,
+      "mean_keyword_recall_pct": 62.5,
+      "cjk_fail": 0,
+      "avg_latency_s": 1.247
+    },
+    "live_serving": {
+      "gpu_index": 1,
+      "peak_vram_gb": 25.37,
+      "ttft_ms": 173.88,
+      "tg_tok_s": 287.65,
+      "by_slots": {
+        "1": {
+          "slots": 1,
+          "succeeded": 1,
+          "failed": 0,
+          "wall_time_s": 0.62,
+          "total_output_tokens": 128,
+          "ttft_ms_mean": 173.88,
+          "ttft_ms_p50": 173.88,
+          "per_slot_tg_tok_s": 287.65,
+          "aggregate_tg_tok_s": 206.48,
+          "peak_vram_gb": 25.37
+        },
+        "12": {
+          "slots": 12,
+          "succeeded": 12,
+          "failed": 0,
+          "wall_time_s": 2.812,
+          "total_output_tokens": 1536,
+          "ttft_ms_mean": 782.12,
+          "ttft_ms_p50": 824.5,
+          "per_slot_tg_tok_s": 63.74,
+          "aggregate_tg_tok_s": 546.26,
+          "peak_vram_gb": 25.37
+        },
+        "24": {
+          "slots": 24,
+          "succeeded": 24,
+          "failed": 0,
+          "wall_time_s": 4.577,
+          "total_output_tokens": 3072,
+          "ttft_ms_mean": 1098.49,
+          "ttft_ms_p50": 1055.62,
+          "per_slot_tg_tok_s": 37.29,
+          "aggregate_tg_tok_s": 671.22,
+          "peak_vram_gb": 25.37
+        },
+        "32": {
+          "slots": 32,
+          "succeeded": 32,
+          "failed": 0,
+          "wall_time_s": 6.096,
+          "total_output_tokens": 4096,
+          "ttft_ms_mean": 1414.09,
+          "ttft_ms_p50": 1403.41,
+          "per_slot_tg_tok_s": 27.59,
+          "aggregate_tg_tok_s": 671.92,
+          "peak_vram_gb": 25.37
+        }
+      }
+    },
+    "vmlu_max64_truncated_think": {
+      "total": 200,
+      "correct": 7,
+      "accuracy_pct": 3.5,
+      "avg_latency_s": 0.394
+    }
+  }
+}

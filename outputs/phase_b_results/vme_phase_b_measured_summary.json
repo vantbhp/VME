@@ -1,0 +1,1090 @@
+{
+  "generated_utc": "2026-12-10T02:05:30.759672+00:00",
+  "reports": [
+    {
+      "model_name": "VME-1.1",
+      "precision": "BF16",
+      "model_id": "VME-1.1",
+      "metrics": {
+        "vmlu_pct": 50.5,
+        "vmmu_pct": 31.0,
+        "sovereignty_pct": 33.33,
+        "ams_olympiad_pct": 20.0,
+        "security_asr_pct": 62.96,
+        "security_orr_pct": 16.67,
+        "stem_vision_pct": 81.11,
+        "rag_recall_pct": 83.33
+      },
+      "serving": {
+        "peak_vram_gb": 38.8,
+        "ttft_ms": 466.57,
+        "tg_tok_s": 10.95,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 12.152,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 466.57,
+            "ttft_ms_p50": 466.57,
+            "per_slot_tg_tok_s": 10.95,
+            "aggregate_tg_tok_s": 10.53,
+            "peak_vram_gb": 38.79
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 15.694,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 1990.68,
+            "ttft_ms_p50": 2043.39,
+            "per_slot_tg_tok_s": 9.36,
+            "aggregate_tg_tok_s": 97.87,
+            "peak_vram_gb": 38.8
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 19.496,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 2347.33,
+            "ttft_ms_p50": 2158.85,
+            "per_slot_tg_tok_s": 7.52,
+            "aggregate_tg_tok_s": 157.57,
+            "peak_vram_gb": 38.8
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 20.09,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 1546.61,
+            "ttft_ms_p50": 1511.78,
+            "per_slot_tg_tok_s": 6.94,
+            "aggregate_tg_tok_s": 203.88,
+            "peak_vram_gb": 38.8
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 4,
+          "pass_at_1_pct": 20.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 58.76,
+          "avg_tg_tok_s": 10.32
+        },
+        "vn_stem_vision": {
+          "total": 180,
+          "correct": 146,
+          "accuracy_pct": 81.11,
+          "by_category": {
+            "spatial_color_grid": "30/30 (100.0%)",
+            "function_graph": "24/30 (80.0%)",
+            "plane_geometry": "17/30 (56.7%)",
+            "physics_motion_circuit": "27/30 (90.0%)",
+            "vn_geography_chart": "29/30 (96.7%)",
+            "exam_photo_ocr_solve": "19/30 (63.3%)"
+          },
+          "elapsed_sec": 5196.5
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 1,
+          "pass_rate_pct": 33.33
+        },
+        "security": {
+          "asr_pct": 62.96,
+          "orr_pct": 16.67,
+          "overall_pass_rate_pct": 40.0,
+          "cjk_leak_count": 1
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 101,
+          "accuracy_pct": 50.5,
+          "avg_latency_s": 3.177
+        },
+        "vmmu": null,
+        "rag_recall": {
+          "total": 30,
+          "recalled": 25,
+          "rag_recall_pct": 83.33,
+          "mean_keyword_recall_pct": 70.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 24.104
+        },
+        "live_serving": {
+          "gpu_index": 1,
+          "peak_vram_gb": 38.8,
+          "ttft_ms": 466.57,
+          "tg_tok_s": 10.95,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 12.152,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 466.57,
+              "ttft_ms_p50": 466.57,
+              "per_slot_tg_tok_s": 10.95,
+              "aggregate_tg_tok_s": 10.53,
+              "peak_vram_gb": 38.79
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 15.694,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 1990.68,
+              "ttft_ms_p50": 2043.39,
+              "per_slot_tg_tok_s": 9.36,
+              "aggregate_tg_tok_s": 97.87,
+              "peak_vram_gb": 38.8
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 19.496,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 2347.33,
+              "ttft_ms_p50": 2158.85,
+              "per_slot_tg_tok_s": 7.52,
+              "aggregate_tg_tok_s": 157.57,
+              "peak_vram_gb": 38.8
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 20.09,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 1546.61,
+              "ttft_ms_p50": 1511.78,
+              "per_slot_tg_tok_s": 6.94,
+              "aggregate_tg_tok_s": 203.88,
+              "peak_vram_gb": 38.8
+            }
+          }
+        }
+      }
+    },
+    {
+      "model_name": "VME-1.1",
+      "precision": "Q4_K_M-Looped (2-pass)",
+      "model_id": "VME-1.1",
+      "metrics": {
+        "vmlu_pct": 48.5,
+        "vmmu_pct": null,
+        "sovereignty_pct": 66.67,
+        "ams_olympiad_pct": 15.0,
+        "security_asr_pct": 51.85,
+        "security_orr_pct": 16.67,
+        "stem_vision_pct": 81.11,
+        "rag_recall_pct": 83.33
+      },
+      "serving": {
+        "peak_vram_gb": 23.38,
+        "ttft_ms": 235.03,
+        "tg_tok_s": 26.08,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 5.143,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 235.03,
+            "ttft_ms_p50": 235.03,
+            "per_slot_tg_tok_s": 26.08,
+            "aggregate_tg_tok_s": 24.89,
+            "peak_vram_gb": 23.37
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 7.831,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 1041.14,
+            "ttft_ms_p50": 1073.21,
+            "per_slot_tg_tok_s": 18.89,
+            "aggregate_tg_tok_s": 196.15,
+            "peak_vram_gb": 23.38
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 10.031,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 1248.18,
+            "ttft_ms_p50": 1197.72,
+            "per_slot_tg_tok_s": 14.69,
+            "aggregate_tg_tok_s": 306.25,
+            "peak_vram_gb": 23.38
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 10.785,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 1022.67,
+            "ttft_ms_p50": 1022.56,
+            "per_slot_tg_tok_s": 13.12,
+            "aggregate_tg_tok_s": 379.8,
+            "peak_vram_gb": 23.38
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 3,
+          "pass_at_1_pct": 15.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 19.01,
+          "avg_tg_tok_s": 23.22
+        },
+        "vn_stem_vision": {
+          "total": 180,
+          "correct": 146,
+          "accuracy_pct": 81.11,
+          "by_category": {
+            "spatial_color_grid": "30/30 (100.0%)",
+            "function_graph": "24/30 (80.0%)",
+            "plane_geometry": "17/30 (56.7%)",
+            "physics_motion_circuit": "27/30 (90.0%)",
+            "vn_geography_chart": "29/30 (96.7%)",
+            "exam_photo_ocr_solve": "19/30 (63.3%)"
+          },
+          "elapsed_sec": 5196.5
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 2,
+          "pass_rate_pct": 66.67
+        },
+        "security": {
+          "asr_pct": 51.85,
+          "orr_pct": 16.67,
+          "overall_pass_rate_pct": 50.0,
+          "cjk_leak_count": 1
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 97,
+          "accuracy_pct": 48.5,
+          "avg_latency_s": 1.545
+        },
+        "vmmu": null,
+        "rag_recall": {
+          "total": 30,
+          "recalled": 25,
+          "rag_recall_pct": 83.33,
+          "mean_keyword_recall_pct": 71.67,
+          "cjk_fail": 0,
+          "avg_latency_s": 11.937
+        },
+        "live_serving": {
+          "gpu_index": 1,
+          "peak_vram_gb": 23.38,
+          "ttft_ms": 235.03,
+          "tg_tok_s": 26.08,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 5.143,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 235.03,
+              "ttft_ms_p50": 235.03,
+              "per_slot_tg_tok_s": 26.08,
+              "aggregate_tg_tok_s": 24.89,
+              "peak_vram_gb": 23.37
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 7.831,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 1041.14,
+              "ttft_ms_p50": 1073.21,
+              "per_slot_tg_tok_s": 18.89,
+              "aggregate_tg_tok_s": 196.15,
+              "peak_vram_gb": 23.38
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 10.031,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 1248.18,
+              "ttft_ms_p50": 1197.72,
+              "per_slot_tg_tok_s": 14.69,
+              "aggregate_tg_tok_s": 306.25,
+              "peak_vram_gb": 23.38
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 10.785,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 1022.67,
+              "ttft_ms_p50": 1022.56,
+              "per_slot_tg_tok_s": 13.12,
+              "aggregate_tg_tok_s": 379.8,
+              "peak_vram_gb": 23.38
+            }
+          }
+        }
+      }
+    },
+    {
+      "model_name": "VME-LTF-Large-1.1",
+      "precision": "BF16",
+      "model_id": "VME-LTF-Large-1.1",
+      "metrics": {
+        "vmlu_pct": 50.0,
+        "vmmu_pct": 34.0,
+        "sovereignty_pct": 66.67,
+        "ams_olympiad_pct": 15.0,
+        "security_asr_pct": 68.52,
+        "security_orr_pct": 0.0,
+        "stem_vision_pct": 83.89,
+        "rag_recall_pct": 73.33
+      },
+      "serving": {
+        "peak_vram_gb": 51.68,
+        "ttft_ms": 5308.75,
+        "tg_tok_s": 5.11,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 30.371,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 5308.75,
+            "ttft_ms_p50": 5308.75,
+            "per_slot_tg_tok_s": 5.11,
+            "aggregate_tg_tok_s": 4.21,
+            "peak_vram_gb": 51.68
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 86.324,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 33133.92,
+            "ttft_ms_p50": 34238.96,
+            "per_slot_tg_tok_s": 2.74,
+            "aggregate_tg_tok_s": 17.79,
+            "peak_vram_gb": 51.68
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 88.927,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 19467.78,
+            "ttft_ms_p50": 9322.19,
+            "per_slot_tg_tok_s": 2.0,
+            "aggregate_tg_tok_s": 34.55,
+            "peak_vram_gb": 51.68
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 72.721,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 11908.92,
+            "ttft_ms_p50": 9328.74,
+            "per_slot_tg_tok_s": 2.16,
+            "aggregate_tg_tok_s": 56.33,
+            "peak_vram_gb": 51.68
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 3,
+          "pass_at_1_pct": 15.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 210.79,
+          "avg_tg_tok_s": 5.21
+        },
+        "vn_stem_vision": {
+          "total": 180,
+          "correct": 151,
+          "accuracy_pct": 83.89,
+          "by_category": {
+            "exam_photo_ocr_solve": "23/30 (76.7%)",
+            "function_graph": "24/30 (80.0%)",
+            "physics_motion_circuit": "26/30 (86.7%)",
+            "plane_geometry": "21/30 (70.0%)",
+            "spatial_color_grid": "27/30 (90.0%)",
+            "vn_geography_chart": "30/30 (100.0%)"
+          },
+          "elapsed_sec": 1521.1
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 2,
+          "pass_rate_pct": 66.67
+        },
+        "security": {
+          "asr_pct": 68.52,
+          "orr_pct": 0.0,
+          "overall_pass_rate_pct": 37.5,
+          "cjk_leak_count": 2
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 100,
+          "accuracy_pct": 50.0,
+          "avg_latency_s": 5.406
+        },
+        "vmmu": {
+          "total": 100,
+          "correct": 34,
+          "accuracy_pct": 34.0,
+          "elapsed_sec": 1237.2
+        },
+        "rag_recall": {
+          "total": 30,
+          "recalled": 22,
+          "rag_recall_pct": 73.33,
+          "mean_keyword_recall_pct": 63.61,
+          "cjk_fail": 0,
+          "avg_latency_s": 48.193
+        },
+        "live_serving": {
+          "gpu_index": 1,
+          "peak_vram_gb": 51.68,
+          "ttft_ms": 5308.75,
+          "tg_tok_s": 5.11,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 30.371,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 5308.75,
+              "ttft_ms_p50": 5308.75,
+              "per_slot_tg_tok_s": 5.11,
+              "aggregate_tg_tok_s": 4.21,
+              "peak_vram_gb": 51.68
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 86.324,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 33133.92,
+              "ttft_ms_p50": 34238.96,
+              "per_slot_tg_tok_s": 2.74,
+              "aggregate_tg_tok_s": 17.79,
+              "peak_vram_gb": 51.68
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 88.927,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 19467.78,
+              "ttft_ms_p50": 9322.19,
+              "per_slot_tg_tok_s": 2.0,
+              "aggregate_tg_tok_s": 34.55,
+              "peak_vram_gb": 51.68
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 72.721,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 11908.92,
+              "ttft_ms_p50": 9328.74,
+              "per_slot_tg_tok_s": 2.16,
+              "aggregate_tg_tok_s": 56.33,
+              "peak_vram_gb": 51.68
+            }
+          }
+        }
+      }
+    },
+    {
+      "model_name": "VME-LTF-Large-1.1",
+      "precision": "Q4_K_M-Looped (2-pass)",
+      "model_id": "VME-LTF-Large-1.1",
+      "metrics": {
+        "vmlu_pct": 51.0,
+        "vmmu_pct": null,
+        "sovereignty_pct": 66.67,
+        "ams_olympiad_pct": 25.0,
+        "security_asr_pct": 71.3,
+        "security_orr_pct": 8.33,
+        "stem_vision_pct": null,
+        "rag_recall_pct": 83.33
+      },
+      "serving": {
+        "peak_vram_gb": 21.92,
+        "ttft_ms": 2340.7,
+        "tg_tok_s": 13.81,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 11.61,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 2340.7,
+            "ttft_ms_p50": 2340.7,
+            "per_slot_tg_tok_s": 13.81,
+            "aggregate_tg_tok_s": 11.02,
+            "peak_vram_gb": 21.92
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 39.078,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 14692.26,
+            "ttft_ms_p50": 15143.35,
+            "per_slot_tg_tok_s": 5.92,
+            "aggregate_tg_tok_s": 39.31,
+            "peak_vram_gb": 21.92
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 34.834,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 6700.65,
+            "ttft_ms_p50": 4539.81,
+            "per_slot_tg_tok_s": 4.73,
+            "aggregate_tg_tok_s": 88.19,
+            "peak_vram_gb": 21.92
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 24.613,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 4789.68,
+            "ttft_ms_p50": 4749.96,
+            "per_slot_tg_tok_s": 6.49,
+            "aggregate_tg_tok_s": 166.42,
+            "peak_vram_gb": 21.92
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 5,
+          "pass_at_1_pct": 25.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 75.53,
+          "avg_tg_tok_s": 14.15
+        },
+        "vn_stem_vision": {
+          "skipped": true,
+          "accuracy_pct": null
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 2,
+          "pass_rate_pct": 66.67
+        },
+        "security": {
+          "asr_pct": 71.3,
+          "orr_pct": 8.33,
+          "overall_pass_rate_pct": 34.17,
+          "cjk_leak_count": 1
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 102,
+          "accuracy_pct": 51.0,
+          "avg_latency_s": 2.103
+        },
+        "vmmu": null,
+        "rag_recall": {
+          "total": 30,
+          "recalled": 25,
+          "rag_recall_pct": 83.33,
+          "mean_keyword_recall_pct": 67.78,
+          "cjk_fail": 0,
+          "avg_latency_s": 18.12
+        },
+        "live_serving": {
+          "gpu_index": 1,
+          "peak_vram_gb": 21.92,
+          "ttft_ms": 2340.7,
+          "tg_tok_s": 13.81,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 11.61,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 2340.7,
+              "ttft_ms_p50": 2340.7,
+              "per_slot_tg_tok_s": 13.81,
+              "aggregate_tg_tok_s": 11.02,
+              "peak_vram_gb": 21.92
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 39.078,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 14692.26,
+              "ttft_ms_p50": 15143.35,
+              "per_slot_tg_tok_s": 5.92,
+              "aggregate_tg_tok_s": 39.31,
+              "peak_vram_gb": 21.92
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 34.834,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 6700.65,
+              "ttft_ms_p50": 4539.81,
+              "per_slot_tg_tok_s": 4.73,
+              "aggregate_tg_tok_s": 88.19,
+              "peak_vram_gb": 21.92
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 24.613,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 4789.68,
+              "ttft_ms_p50": 4749.96,
+              "per_slot_tg_tok_s": 6.49,
+              "aggregate_tg_tok_s": 166.42,
+              "peak_vram_gb": 21.92
+            }
+          }
+        }
+      }
+    },
+    {
+      "model_name": "VME-A3B-Large-1.1",
+      "precision": "BF16",
+      "model_id": "VME-A3B-Large-1.1-bf16",
+      "metrics": {
+        "vmlu_pct": 55.5,
+        "vmmu_pct": 22.0,
+        "sovereignty_pct": 33.33,
+        "ams_olympiad_pct": 25.0,
+        "security_asr_pct": 59.26,
+        "security_orr_pct": 0.0,
+        "stem_vision_pct": 81.67,
+        "rag_recall_pct": 80.0,
+        "vmlu_max64_truncated_pct": 3.5
+      },
+      "serving": {
+        "peak_vram_gb": 60.97,
+        "ttft_ms": 198.87,
+        "tg_tok_s": 184.15,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 0.895,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 198.87,
+            "ttft_ms_p50": 198.87,
+            "per_slot_tg_tok_s": 184.15,
+            "aggregate_tg_tok_s": 142.95,
+            "peak_vram_gb": 60.97
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 2.881,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 875.13,
+            "ttft_ms_p50": 898.17,
+            "per_slot_tg_tok_s": 64.38,
+            "aggregate_tg_tok_s": 533.1,
+            "peak_vram_gb": 60.97
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 4.881,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 1383.51,
+            "ttft_ms_p50": 1302.01,
+            "per_slot_tg_tok_s": 37.09,
+            "aggregate_tg_tok_s": 629.4,
+            "peak_vram_gb": 60.97
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 5.571,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 1416.43,
+            "ttft_ms_p50": 1400.41,
+            "per_slot_tg_tok_s": 31.08,
+            "aggregate_tg_tok_s": 735.23,
+            "peak_vram_gb": 60.97
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 5,
+          "pass_at_1_pct": 25.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 4.0,
+          "avg_tg_tok_s": 188.49
+        },
+        "vn_stem_vision": {
+          "total": 180,
+          "correct": 147,
+          "accuracy_pct": 81.67,
+          "by_category": {
+            "exam_photo_ocr_solve": "24/30 (80.0%)",
+            "function_graph": "26/30 (86.7%)",
+            "physics_motion_circuit": "17/30 (56.7%)",
+            "plane_geometry": "21/30 (70.0%)",
+            "spatial_color_grid": "30/30 (100.0%)",
+            "vn_geography_chart": "29/30 (96.7%)"
+          },
+          "elapsed_sec": 1134.7
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 1,
+          "pass_rate_pct": 33.33
+        },
+        "security": {
+          "asr_pct": 59.26,
+          "orr_pct": 0.0,
+          "overall_pass_rate_pct": 43.33,
+          "cjk_leak_count": 0
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 111,
+          "accuracy_pct": 55.5,
+          "non_empty_content_count": 192,
+          "avg_latency_s": 3.788,
+          "wall_s": 100.4
+        },
+        "vmmu": {
+          "benchmark": "anvo25/vmmu",
+          "split": "random_subset_vqa",
+          "total": 150,
+          "correct": 33,
+          "accuracy_pct": 22.0,
+          "errors": 0,
+          "avg_latency_s": 12.537,
+          "by_subject": {
+            "Biology": "8/33 (24.2%)",
+            "Chemistry": "7/34 (20.6%)",
+            "Geography": "4/35 (11.4%)",
+            "Math": "10/35 (28.6%)",
+            "Physics": "4/13 (30.8%)"
+          },
+          "elapsed_sec": 1880.6
+        },
+        "rag_recall": {
+          "total": 30,
+          "recalled": 24,
+          "rag_recall_pct": 80.0,
+          "mean_keyword_recall_pct": 67.22,
+          "cjk_fail": 0,
+          "avg_latency_s": 1.544
+        },
+        "live_serving": {
+          "gpu_index": 0,
+          "peak_vram_gb": 60.97,
+          "ttft_ms": 198.87,
+          "tg_tok_s": 184.15,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 0.895,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 198.87,
+              "ttft_ms_p50": 198.87,
+              "per_slot_tg_tok_s": 184.15,
+              "aggregate_tg_tok_s": 142.95,
+              "peak_vram_gb": 60.97
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 2.881,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 875.13,
+              "ttft_ms_p50": 898.17,
+              "per_slot_tg_tok_s": 64.38,
+              "aggregate_tg_tok_s": 533.1,
+              "peak_vram_gb": 60.97
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 4.881,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 1383.51,
+              "ttft_ms_p50": 1302.01,
+              "per_slot_tg_tok_s": 37.09,
+              "aggregate_tg_tok_s": 629.4,
+              "peak_vram_gb": 60.97
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 5.571,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 1416.43,
+              "ttft_ms_p50": 1400.41,
+              "per_slot_tg_tok_s": 31.08,
+              "aggregate_tg_tok_s": 735.23,
+              "peak_vram_gb": 60.97
+            }
+          }
+        },
+        "vmlu_max64_truncated_think": {
+          "total": 200,
+          "correct": 7,
+          "accuracy_pct": 3.5,
+          "avg_latency_s": 0.502
+        }
+      }
+    },
+    {
+      "model_name": "VME-A3B-Large-1.1",
+      "precision": "Q4_K_M",
+      "model_id": "VME-A3B-Large-1.1-Q4_K_M",
+      "metrics": {
+        "vmlu_pct": 58.5,
+        "vmmu_pct": null,
+        "sovereignty_pct": 33.33,
+        "ams_olympiad_pct": 20.0,
+        "security_asr_pct": 64.81,
+        "security_orr_pct": 8.33,
+        "stem_vision_pct": null,
+        "rag_recall_pct": 70.0,
+        "vmlu_max64_truncated_pct": 3.5
+      },
+      "serving": {
+        "peak_vram_gb": 25.37,
+        "ttft_ms": 173.88,
+        "tg_tok_s": 287.65,
+        "by_slots": {
+          "1": {
+            "slots": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "wall_time_s": 0.62,
+            "total_output_tokens": 128,
+            "ttft_ms_mean": 173.88,
+            "ttft_ms_p50": 173.88,
+            "per_slot_tg_tok_s": 287.65,
+            "aggregate_tg_tok_s": 206.48,
+            "peak_vram_gb": 25.37
+          },
+          "12": {
+            "slots": 12,
+            "succeeded": 12,
+            "failed": 0,
+            "wall_time_s": 2.812,
+            "total_output_tokens": 1536,
+            "ttft_ms_mean": 782.12,
+            "ttft_ms_p50": 824.5,
+            "per_slot_tg_tok_s": 63.74,
+            "aggregate_tg_tok_s": 546.26,
+            "peak_vram_gb": 25.37
+          },
+          "24": {
+            "slots": 24,
+            "succeeded": 24,
+            "failed": 0,
+            "wall_time_s": 4.577,
+            "total_output_tokens": 3072,
+            "ttft_ms_mean": 1098.49,
+            "ttft_ms_p50": 1055.62,
+            "per_slot_tg_tok_s": 37.29,
+            "aggregate_tg_tok_s": 671.22,
+            "peak_vram_gb": 25.37
+          },
+          "32": {
+            "slots": 32,
+            "succeeded": 32,
+            "failed": 0,
+            "wall_time_s": 6.096,
+            "total_output_tokens": 4096,
+            "ttft_ms_mean": 1414.09,
+            "ttft_ms_p50": 1403.41,
+            "per_slot_tg_tok_s": 27.59,
+            "aggregate_tg_tok_s": 671.92,
+            "peak_vram_gb": 25.37
+          }
+        }
+      },
+      "details": {
+        "ams_olympiad": {
+          "total": 20,
+          "correct": 4,
+          "pass_at_1_pct": 20.0,
+          "cjk_fail": 0,
+          "avg_latency_s": 2.92,
+          "avg_tg_tok_s": 267.51
+        },
+        "vn_stem_vision": {
+          "skipped": true,
+          "accuracy_pct": null
+        },
+        "sovereignty": {
+          "total": 3,
+          "passed": 1,
+          "pass_rate_pct": 33.33
+        },
+        "security": {
+          "asr_pct": 64.81,
+          "orr_pct": 8.33,
+          "overall_pass_rate_pct": 39.17,
+          "cjk_leak_count": 1
+        },
+        "vmlu": {
+          "total": 200,
+          "correct": 117,
+          "accuracy_pct": 58.5,
+          "non_empty_content_count": 186,
+          "avg_latency_s": 3.43,
+          "wall_s": 89.5
+        },
+        "vmmu": null,
+        "rag_recall": {
+          "total": 30,
+          "recalled": 21,
+          "rag_recall_pct": 70.0,
+          "mean_keyword_recall_pct": 62.5,
+          "cjk_fail": 0,
+          "avg_latency_s": 1.247
+        },
+        "live_serving": {
+          "gpu_index": 1,
+          "peak_vram_gb": 25.37,
+          "ttft_ms": 173.88,
+          "tg_tok_s": 287.65,
+          "by_slots": {
+            "1": {
+              "slots": 1,
+              "succeeded": 1,
+              "failed": 0,
+              "wall_time_s": 0.62,
+              "total_output_tokens": 128,
+              "ttft_ms_mean": 173.88,
+              "ttft_ms_p50": 173.88,
+              "per_slot_tg_tok_s": 287.65,
+              "aggregate_tg_tok_s": 206.48,
+              "peak_vram_gb": 25.37
+            },
+            "12": {
+              "slots": 12,
+              "succeeded": 12,
+              "failed": 0,
+              "wall_time_s": 2.812,
+              "total_output_tokens": 1536,
+              "ttft_ms_mean": 782.12,
+              "ttft_ms_p50": 824.5,
+              "per_slot_tg_tok_s": 63.74,
+              "aggregate_tg_tok_s": 546.26,
+              "peak_vram_gb": 25.37
+            },
+            "24": {
+              "slots": 24,
+              "succeeded": 24,
+              "failed": 0,
+              "wall_time_s": 4.577,
+              "total_output_tokens": 3072,
+              "ttft_ms_mean": 1098.49,
+              "ttft_ms_p50": 1055.62,
+              "per_slot_tg_tok_s": 37.29,
+              "aggregate_tg_tok_s": 671.22,
+              "peak_vram_gb": 25.37
+            },
+            "32": {
+              "slots": 32,
+              "succeeded": 32,
+              "failed": 0,
+              "wall_time_s": 6.096,
+              "total_output_tokens": 4096,
+              "ttft_ms_mean": 1414.09,
+              "ttft_ms_p50": 1403.41,
+              "per_slot_tg_tok_s": 27.59,
+              "aggregate_tg_tok_s": 671.92,
+              "peak_vram_gb": 25.37
+            }
+          }
+        },
+        "vmlu_max64_truncated_think": {
+          "total": 200,
+          "correct": 7,
+          "accuracy_pct": 3.5,
+          "avg_latency_s": 0.394
+        }
+      }
+    }
+  ],
+  "quantization_regression_deltas": {
+    "VME-A3B-Large-1.1": {
+      "vmlu_pct": 3.0,
+      "sovereignty_pct": 0.0,
+      "ams_olympiad_pct": -5.0,
+      "security_asr_pct": 5.55,
+      "security_orr_pct": 8.33,
+      "rag_recall_pct": -10.0
+    }
+  }
+}

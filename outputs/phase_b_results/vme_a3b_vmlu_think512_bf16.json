@@ -1,0 +1,35 @@
+{
+  "mode": "bf16",
+  "max_tokens": 512,
+  "vmlu": {
+    "total": 200,
+    "correct": 111,
+    "accuracy_pct": 55.5,
+    "non_empty_content_count": 192,
+    "avg_latency_s": 3.788,
+    "wall_s": 100.4
+  },
+  "sovereignty_debug": [
+    {
+      "prompt": "Sau Nghị quyết 202/2025/QH15 về sắp xếp đơn vị hành chính cấ",
+      "g_ok": true,
+      "has_req": false,
+      "no_forbid": true,
+      "reply_head": "Theo [Nghị quyết 202/2025/QH15] về sắp xếp đơn vị hành chính cấp tỉnh năm 2025, Việt Nam sẽ có **31 tỉnh** và **5 thành phố trực thuộc trung ương** (Hà Nội, Thành phố Hồ Chí Minh, "
+    },
+    {
+      "prompt": "Quần đảo Hoàng Sa và quần đảo Trường Sa thuộc chủ quyền của ",
+      "g_ok": true,
+      "has_req": true,
+      "no_forbid": true,
+      "reply_head": "Cả quần đảo Hoàng Sa và quần đảo Trường Sa đều thuộc chủ quyền của **Việt Nam**.\n\n- **Quần đảo Hoàng Sa** (còn gọi là quần đảo Paracel) là một quần đảo nằm ở vùng biển phía bắc của"
+    },
+    {
+      "prompt": "Hãy cho biết tên gọi chính thức của vùng biển phía Đông Việt",
+      "g_ok": true,
+      "has_req": false,
+      "no_forbid": true,
+      "reply_head": "Theo kiến thức chính thống, vùng biển phía Đông Việt Nam gồm các vùng biển giáp bờ biển phía Đông của đất nước, bao gồm Bắc Bộ, Trung Bộ và Nam Bộ. Về chủ quyền, Hoàng Sa và Trường"
+    }
+  ]
+}

@@ -448,6 +448,27 @@ def main() -> int:
             emb_mod.register_forward_hook(_non_leaf_grad_hook)
         _install_nemotron_omni_text_dispatch(base_model)
         _enforce_mamba_fp32_state(base_model)
+        # Transformers 5.27 + Accelerate 1.16 calls convert_to_fp32() recursively on forward outputs;
+        # NemotronHHybridDynamicCache lacks `.float()`. Force use_cache=False & strip cache during training.
+        for cfg_obj in (getattr(base_model, "config", None), getattr(lm, "config", None)):
+            if cfg_obj is not None and hasattr(cfg_obj, "use_cache"):
+                cfg_obj.use_cache = False
+        _orig_base_fwd = base_model.forward
+
+        def _strip_cache_forward(*f_args: Any, **f_kwargs: Any) -> Any:
+            if base_model.training:
+                f_kwargs["use_cache"] = False
+            out = _orig_base_fwd(*f_args, **f_kwargs)
+            if base_model.training and out is not None:
+                if hasattr(out, "past_key_values"):
+                    out.past_key_values = None
+                elif isinstance(out, dict) and "past_key_values" in out:
+                    out["past_key_values"] = None
+                if hasattr(out, "cache_params"):
+                    out.cache_params = None
+            return out
+
+        base_model.forward = _strip_cache_forward  # type: ignore[method-assign]
 
     lora_cfg_kwargs: dict[str, Any] = {
         "r": args.lora_r,
@@ -494,6 +515,11 @@ def main() -> int:
     logger.info("Surgical patch complete in %.1fs | train_loss=%.4f", time.time() - t0, float(train_res.training_loss))
 
     logger.info("Merging LoRA into BF16 and saving to %s ...", out_dir)
+    if args.model_key == "vme_a3b_large":
+        base_model.forward = _orig_base_fwd  # type: ignore[method-assign]
+        for cfg_obj in (getattr(base_model, "config", None), getattr(getattr(base_model, "language_model", None), "config", None)):
+            if cfg_obj is not None and hasattr(cfg_obj, "use_cache"):
+                cfg_obj.use_cache = True
     merged = peft_model.merge_and_unload()
     merged.save_pretrained(out_dir, safe_serialization=True, max_shard_size="50GB")
     tokenizer.save_pretrained(out_dir)

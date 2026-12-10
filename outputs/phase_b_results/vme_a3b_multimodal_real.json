@@ -1,0 +1,24 @@
+{
+  "model": "VME-A3B-Large-1.1",
+  "precision": "BF16 (Nemotron-3 Omni PyTorch)",
+  "vn_stem_vision": {
+    "total": 180,
+    "correct": 147,
+    "accuracy_pct": 81.67,
+    "by_category": {
+      "exam_photo_ocr_solve": "24/30 (80.0%)",
+      "function_graph": "26/30 (86.7%)",
+      "physics_motion_circuit": "17/30 (56.7%)",
+      "plane_geometry": "21/30 (70.0%)",
+      "spatial_color_grid": "30/30 (100.0%)",
+      "vn_geography_chart": "29/30 (96.7%)"
+    },
+    "elapsed_sec": 1134.7
+  },
+  "vmmu": {
+    "total": 0,
+    "correct": 0,
+    "accuracy_pct": null,
+    "note": "VMMU dataset unavailable"
+  }
+}
