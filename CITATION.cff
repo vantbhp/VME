@@ -1,38 +1,40 @@
 cff-version: 1.2.0
-title: "VME-1.0: Retrofitting Gemma-4-12B into a Looped Multimodal Transformer for Vietnamese K-12 Education with Loop-Aware 16GB Quantization and TurboQuant KV Caching"
-message: "If you use VME-1.0 code, weights, or the vn-sovereignty-eval benchmark, please cite this work."
+title: "VME-1.1 Model Family: Controlled Architectural Comparison of Looped Dense Transformers and Hybrid Mamba-MoE for Vietnamese Multimodal Education"
+message: "If you use VME-1.0, the VME-1.1 Model Family (VME-1.1, VME-LTF-Large-1.1, VME-A3B-Large-1.1), or our open Vietnamese STEM/Security/Sovereignty benchmarks, please cite this work."
 type: software
-doi: "10.5281/zenodo.24903721"
+doi: "10.5281/zenodo.24903720"
 identifiers:
   - type: doi
-    value: "10.5281/zenodo.24903721"
-    description: "Zenodo Technical Report & Evaluation Snapshot (v1)"
-  - type: doi
     value: "10.5281/zenodo.24903720"
-    description: "Zenodo Concept DOI (all versions)"
+    description: "Zenodo Concept DOI (all versions, incl. VME-1.0 & VME-1.1)"
+  - type: doi
+    value: "10.5281/zenodo.24903721"
+    description: "Zenodo v1.0 Technical Report & Evaluation Snapshot (VME-1.0)"
 authors:
   - family-names: "Le"
     given-names: "Van"
     orcid: "https://orcid.org/0009-0005-3514-106X"
     affiliation: "Independent Researcher"
-repository-code: "https://github.com/vantbhp/VME-1.0"
-url: "https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14"
+repository-code: "https://github.com/vantbhp/VME"
+url: "https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0"
 abstract: >-
-  VME-1.0 (Vietnamese Multimodal Education 1.0) upcycles the base encoder-free
-  multimodal google/gemma-4-12B into a 12-24-12 Looped Multimodal Transformer
-  with a Zero-Initialized Residual Gate, isolated Pass-1/Pass-2 KV caching,
-  4-stage curriculum training (SFT -> DPO -> RFT/GRPO -> Frozen-Backbone
-  Adaptive Depth Gate), and deterministic Vietnamese territorial sovereignty
-  and post-2025 administrative reform guardrails (GDPT 2018, Nghị quyết
-  202/2025/QH15, Thông tư 17/2025/TT-BGDĐT).
+  The VME-1.1 Model Family extends VME-1.0 into a controlled 3-architecture study
+  for Vietnamese K-12 multimodal STEM education (GDPT 2018, Resolution 202/2025/QH15,
+  Circular 17/2025/TT-BGDĐT): VME-1.1 (12B Looped Gemma-4), VME-LTF-Large-1.1
+  (24B Looped Magistral, Apache-2.0), and VME-A3B-Large-1.1 (30B-A3B Hybrid Mamba-MoE
+  Nemotron-3), paired with native CUDA llama.cpp Looped GGUF kernels, surgical identity
+  hardening, and two open Vietnamese benchmarks (vn-stem-vision-eval, vn-edu-security-eval).
 keywords:
   - vietnamese-llm
   - looped-transformer
+  - mamba-moe
   - multimodal-education
   - gemma-4
-  - socratic-tutoring
-  - adaptive-depth
+  - magistral
+  - nemotron-3
+  - llama-cpp-gguf
   - sovereignty-eval
+  - vn-stem-vision-eval
 license: Apache-2.0
-version: "1.0.0"
-date-released: "2026-12-06"
+version: "1.1.0"
+date-released: "2026-12-10"

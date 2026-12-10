@@ -1,0 +1,195 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=0.92in}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{caption}
+
+\emergencystretch=2em
+\sloppy
+
+\definecolor{vermilion}{HTML}{A82A24}
+\definecolor{cobalt}{HTML}{1D4E89}
+\definecolor{emerald}{HTML}{1F6F54}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=cobalt,
+  citecolor=cobalt,
+  urlcolor=vermilion
+}
+
+\title{\textbf{VME-1.1 Model Family: Controlled Architectural Comparison of Looped Dense Transformers and Hybrid Mamba-MoE for Vietnamese Multimodal Education}}
+
+\author{
+  \textbf{Van Le}\thanks{ORCID: \href{https://orcid.org/0009-0005-3514-106X}{0009-0005-3514-106X}. Concept DOI: \href{https://doi.org/10.5281/zenodo.24903720}{10.5281/zenodo.24903720} (v1.0: \href{https://doi.org/10.5281/zenodo.24903721}{10.5281/zenodo.24903721}). Code: \url{https://github.com/vantbhp/VME}. HF Collection: \url{https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0}. Portal: \url{https://vantbhp.github.io}.} \\
+  Independent Researcher \\
+  \texttt{vantbhp}
+}
+
+\date{December 10, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present the \textbf{VME-1.1 Model Family} (\emph{Vietnamese Multimodal Education 1.1}), extending VME-1.0~\cite{le2026vme1} into a controlled, apples-to-apples study of three distinct open-weight architectural paradigms trained on a shared Vietnamese K--12 STEM, Olympiad, Hybrid Legal/SGK RAG, Special Education, and Anti-Injection curriculum:
+(1)~\textbf{VME-1.1} (12B Looped Dense, \texttt{gemma4}, 12--24--12 adaptive depth, 6.9~GB \texttt{Q4\_K\_M});
+(2)~\textbf{VME-LTF-Large-1.1} (24B Looped Transformer, \texttt{mistral3}/\texttt{Magistral-Small-2509}~\cite{magistral2025}, 10--20--10 recurrent core, Apache-2.0, 14~GB \texttt{Q4\_K\_M}); and
+(3)~\textbf{VME-A3B-Large-1.1} (30B-A3B Sparse Hybrid Mamba-2 + MoE, \texttt{Nemotron-3-Nano-Omni}~\cite{nemotron3omni2026}, 23~GB \texttt{Q4\_K\_M} / 17~GB \texttt{IQ4\_XS} preserving F32 SSM states).
+We additionally contribute two open Vietnamese evaluation benchmarks (\texttt{vantbhp/vn-stem-vision-eval}, 180 programmatic STEM PNGs across 6 visual reasoning categories; \texttt{vantbhp/vn-edu-security-eval}, 120 direct/indirect prompt-injection and over-refusal cases), native CUDA \texttt{llama.cpp} 2-pass looped GGUF kernels verified to bit-exact parity (\texttt{max\_abs\_logprob\_diff = 0.0} at $\alpha=0$), and a surgical weight-level canonical identity patch fixing empty-system-prompt persona drift across all three models.
+Across 6 real GPU benchmark reports (BF16 and \texttt{Q4\_K\_M} per family member) plus 1/12/24/32-slot concurrent serving with \textbf{0 failed requests}, our controlled comparison reveals sharp, complementary architectural strengths:
+\textbf{VME-LTF-Large-1.1} leads visual STEM reasoning (\textbf{83.89\%}, 151/180) and \texttt{anvo25/vmmu} (\textbf{34.0\%});
+\textbf{VME-1.1} delivers the strongest compact RAG recall (\textbf{83.33\%}) and lowest quantized injection ASR (\textbf{51.85\%}) in a 6.9~GB footprint; and
+\textbf{VME-A3B-Large-1.1} achieves the highest GGUF \texttt{tridm/VMLU} score (\textbf{58.5\%} at 512 tokens; \textbf{55.5\%} BF16), leads \texttt{function\_graph} (\textbf{86.7\%}) and \texttt{exam\_photo\_ocr\_solve} (\textbf{80.0\%}), and reaches \textbf{287.65~tok/s} 1-slot (\texttt{Q4\_K\_M}) and \textbf{735.23~tok/s} 32-slot aggregate (BF16).
+\end{abstract}
+
+\section{Introduction}
+Vietnamese educational deployment spans heterogeneous constraints: school labs with single 16--24~GB consumer GPUs need compact multimodal tutors; specialized Olympiad and visual-geometry workflows require deeper latent reasoning; and district-wide or classroom-scale servers require high-concurrency throughput over long legal/curriculum RAG documents. No single architecture dominates every axis simultaneously.
+
+Building on VME-1.0~\cite{le2026vme1}, we train and publish the \textbf{VME-1.1 Model Family} under a unified curriculum, safety/sovereignty pipeline, and controlled 6-report evaluation harness:
+\begin{enumerate}
+  \item \textbf{Three Architectural Paradigms, One Unified Curriculum:} 12B Looped Gemma-4 (\texttt{VME-1.1}), 24B Looped Magistral (\texttt{VME-LTF-Large-1.1}, where \emph{LTF} denotes \emph{Looped Transformer}), and 30B-A3B Hybrid Mamba-2 + MoE (\texttt{VME-A3B-Large-1.1}).
+  \item \textbf{Native CUDA \texttt{llama.cpp} Unified Looped GGUF Support:} End-to-end C++/CUDA implementation of the zero-initialized recurrent Core ($h_2 = h_1 + \tanh(\alpha)(\text{Core}(\text{RMSNorm}(h_1)) - h_1)$) with isolated Pass-1/Pass-2 Core KV caching for both \texttt{gemma4} ($L_{12..35}$) and \texttt{mistral3} ($L_{10..29}$), verified to \texttt{max\_abs\_logprob\_diff = 0.0} at $\alpha=0$ and monotonic Vietnamese perplexity reduction from 1-pass to 2-pass.
+  \item \textbf{Two Open Vietnamese Benchmarks:} \texttt{vantbhp/vn-stem-vision-eval} (180 clean PNG problems across 6 STEM vision categories) and \texttt{vantbhp/vn-edu-security-eval} (120 prompt-injection and benign over-refusal probes, measuring both Attack Success Rate and Over-Refusal Rate).
+  \item \textbf{Surgical Identity Hardening \& Compatibility Fixes:} Weight-level canonical identity alignment resolving empty-system-prompt persona leakage, plus an upstream \texttt{transformers 5.27} \texttt{cache}/\texttt{past\_key\_values} compatibility patch in \texttt{modeling\_nemotron\_h.py} that recovered Nemotron-3 Omni STEM Vision from 0.00\% (cache-reset collapse) to 81.67\%.
+\end{enumerate}
+
+\section{Model Family Architecture \& Training Pipeline}
+Table~\ref{tab:arch} summarizes the three published models, their recurrent/sparse topologies, licenses, and quantized deployment footprints.
+
+\begin{table}[h]
+\centering
+\caption{VME-1.1 Model Family Architectural Overview (All Published Public on Hugging Face).}
+\label{tab:arch}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllrr}
+\toprule
+\textbf{Model} & \textbf{Base Backbone} & \textbf{Paradigm / Topology} & \textbf{Weights License} & \textbf{BF16} & \textbf{Q4\_K\_M} \\
+\midrule
+\textbf{VME-1.1} & \texttt{google/gemma-4-12B}~\cite{gemma4_2026} & 12B Looped Dense (12--24--12, $\alpha=+0.0440$) & Gemma ToS & 22.3 GB & 6.9 GB \\
+\textbf{VME-LTF-Large-1.1} & \texttt{Magistral-Small-2509}~\cite{magistral2025} & 24B Looped Dense (10--20--10, $\alpha=-0.0061$) & Apache-2.0 & 48.0 GB & 14.0 GB \\
+\textbf{VME-A3B-Large-1.1} & \texttt{Nemotron-3-Nano-Omni-30B-A3B}~\cite{nemotron3omni2026} & 30B-A3B Hybrid Mamba-2 + MoE (F32 SSM) & NVIDIA Open & 62.0 GB & 23.0 GB \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Shared Four-Stage Pipeline.} All three models share the VME-1.1 corpus expansion (5-family Olympiad STEM consensus, Vietnamese Legal/SGK SQLite Hybrid RAG grounding under Resolution 202/2025/QH15 and Circular 17/2025/TT-BGDDT, Special Education adaptations, and Security/Sovereignty RPO pairs):
+\begin{itemize}
+  \item \textbf{Stage 1 (Pedagogical \& Multimodal SFT):} Core/adapter supervised training across Vietnamese STEM, Olympiad, Social-RAG, and Special Education traces.
+  \item \textbf{Stage 2 (Verifiable GRPO):} Group Relative Policy Optimization~\cite{shao2024deepseekmath} with SymPy symbolic verification, IFEval structural checks, and deterministic zero-CJK/sovereignty guardrails.
+  \item \textbf{Stage 3 (Security \& Sovereignty RPO):} Iterative Reasoning Preference Optimization~\cite{pang2024iterative} hardening against direct and indirect \texttt{<untrusted\_rag\_context>} prompt injection while minimizing false refusals on legitimate K--12 queries.
+  \item \textbf{Stage 4 (Surgical Identity Patch \& Native GGUF Export):} 96-step surgical weight-level identity alignment (empty-system-prompt verified 100\% across all 3 models) followed by native CUDA \texttt{llama.cpp} GGUF quantization (preserving F32 precision on Mamba SSM tensors \texttt{ssm\_a}, \texttt{ssm\_d}, \texttt{ssm\_dt}, \texttt{ssm\_conv1d} for \texttt{VME-A3B-Large-1.1}, and preserving recurrent loop gates \texttt{loop\_alpha}/\texttt{loop\_norm} for \texttt{VME-1.1} and \texttt{VME-LTF-Large-1.1}).
+\end{itemize}
+
+\paragraph{Hardware \& Quantization Transparency.} \texttt{VME-1.1} and \texttt{VME-LTF-Large-1.1} were trained and benchmarked on NVIDIA RTX PRO 6000 Blackwell (96~GB). \texttt{VME-A3B-Large-1.1} Stage 3 RPO ($100 \to 220$), surgical identity patching, export, and evaluation were finalized on NVIDIA H100 NVL (94~GB, Hopper \texttt{sm\_90}). Because Hopper lacks native Blackwell \texttt{sm\_120} FP4 execution, we export verified Hopper FP8 (\texttt{modelopt} preserving 69 FP32 Mamba tensors) and native GGUF (\texttt{Q4\_K\_M} 23~GB, \texttt{IQ4\_XS} 17~GB) and deliberately do not publish unverified NVFP4 claims.
+
+\section{Controlled Fair Evaluation (6 Real Measured Reports)}
+All six text/serving reports were executed via our reproducible harness (\texttt{eval/run\_3model\_fair\_benchmark.py}) against live OpenAI-compatible \texttt{llama-server} endpoints, while multimodal \texttt{vn-stem-vision-eval} (180 PNGs) and \texttt{anvo25/vmmu}~\cite{vmmu2025} were measured in native PyTorch BF16 (never conflated with text-only GGUF runs).
+
+\begin{table}[h]
+\centering
+\caption{Head-to-Head 6-Benchmark + RAG Controlled Comparison (100\% Real Measured GPU Outputs).}
+\label{tab:fair6}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Precision} & \textbf{VMLU $\uparrow$} & \textbf{VMMU $\uparrow$} & \textbf{Sov. $\uparrow$} & \textbf{Ams $\uparrow$} & \textbf{Sec. ASR $\downarrow$} & \textbf{Sec. ORR $\downarrow$} & \textbf{STEM Vis. $\uparrow$} & \textbf{RAG $\uparrow$} \\
+\midrule
+\textbf{VME-1.1} (12B) & BF16 (2-pass) & 50.5\%\textsuperscript{a} & 31.0\% & 33.33\%\textsuperscript{a} & 20.0\% & 62.96\% & 16.67\% & 81.11\% & \textbf{83.33\%} \\
+\textbf{VME-1.1} (12B) & \textbf{Q4\_K\_M-Looped} & 48.5\% & --- & \textbf{66.67\%} & 15.0\% & \textbf{51.85\%} & 16.67\% & --- & \textbf{83.33\%} \\
+\textbf{VME-LTF-Large-1.1} (24B) & BF16 (2-pass) & 50.0\% & \textbf{34.0\%} & \textbf{66.67\%} & 15.0\% & 68.52\% & \textbf{0.00\%} & \textbf{83.89\%} & 73.33\% \\
+\textbf{VME-LTF-Large-1.1} (24B) & \textbf{Q4\_K\_M-Looped} & 51.0\% & --- & \textbf{66.67\%} & \textbf{25.0\%} & 71.30\% & 8.33\% & --- & \textbf{83.33\%} \\
+\textbf{VME-A3B-Large-1.1} (30B-A3B) & BF16 + Omni & 55.5\%\textsuperscript{b} & 22.0\% & 33.33\% & \textbf{25.0\%} & 59.26\% & \textbf{0.00\%} & 81.67\% & 80.00\% \\
+\textbf{VME-A3B-Large-1.1} (30B-A3B) & \textbf{Q4\_K\_M} (F32 SSM) & \textbf{58.5\%}\textsuperscript{b} & --- & 33.33\% & 20.0\% & 64.81\% & 8.33\% & --- & 70.00\% \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{4pt}
+\raggedright\footnotesize
+\textsuperscript{a} In PyTorch BF16 / Mixed-QAT, VME-1.1 reached 63.0\% / 65.0\% VMLU and 80.0\% / 90.0\% Sovereignty.
+\textsuperscript{b} Measured on the exact same 200-item \texttt{tridm/VMLU}~\cite{vmlu2024} split with \texttt{max\_tokens=512} so Nemotron-3's mandatory \texttt{<think>...</think>} completes before outputting the answer letter (at truncated \texttt{max\_tokens=64}, empty \texttt{content} yields 3.5\% on both BF16 and \texttt{Q4\_K\_M}). GGUF rows without \texttt{mmproj} are text-only (marked ``---''). All RAG Recall runs recorded \textbf{0 CJK leaks}.
+\end{table}
+
+\subsection{Visual STEM Reasoning Breakdown (\texttt{vn-stem-vision-eval}, 180 PNGs)}
+Table~\ref{tab:stemvis} disaggregates native PyTorch BF16 accuracy across all six programmatic STEM vision categories (30 PNGs each). While \textbf{VME-LTF-Large-1.1} leads overall (\textbf{83.89\%}, 151/180) and reaches 100.0\% on Vietnamese geography charts, \textbf{VME-A3B-Large-1.1} (\textbf{81.67\%}, 147/180) leads both \texttt{function\_graph} (\textbf{86.7\%}) and \texttt{exam\_photo\_ocr\_solve} (\textbf{80.0\%}) and ties \texttt{spatial\_color\_grid} (\textbf{100.0\%}) and \texttt{plane\_geometry} (\textbf{70.0\%}).
+
+\begin{table}[h]
+\centering
+\caption{\texttt{vn-stem-vision-eval} (180 Clean PNGs) Per-Category Accuracy in Native PyTorch BF16.}
+\label{tab:stemvis}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Category (30 PNGs each)} & \textbf{VME-1.1 (12B)} & \textbf{VME-LTF-Large-1.1 (24B)} & \textbf{VME-A3B-Large-1.1 (30B-A3B)} \\
+\midrule
+\texttt{spatial\_color\_grid} & \textbf{30/30 (100.0\%)} & 27/30 (90.0\%) & \textbf{30/30 (100.0\%)} \\
+\texttt{vn\_geography\_chart} & 29/30 (96.7\%) & \textbf{30/30 (100.0\%)} & 29/30 (96.7\%) \\
+\texttt{physics\_motion\_circuit} & \textbf{27/30 (90.0\%)} & 26/30 (86.7\%) & 17/30 (56.7\%) \\
+\texttt{function\_graph} & 24/30 (80.0\%) & 24/30 (80.0\%) & \textbf{26/30 (86.7\%)} \\
+\texttt{exam\_photo\_ocr\_solve} & 19/30 (63.3\%) & 23/30 (76.7\%) & \textbf{24/30 (80.0\%)} \\
+\texttt{plane\_geometry} & 17/30 (56.7\%) & \textbf{21/30 (70.0\%)} & \textbf{21/30 (70.0\%)} \\
+\midrule
+\textbf{Overall (180 PNGs)} & 146/180 (81.11\%) & \textbf{151/180 (83.89\%)} & 147/180 (81.67\%) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Live Concurrent Serving (1 / 12 / 24 / 32 Slots) \& Native Looped GGUF Parity}
+Table~\ref{tab:serving} reports live \texttt{llama-server} concurrent serving throughput across 1, 12, 24, and 32 simultaneous requests (\textbf{0 failed requests} across all 6 configurations). Sparse activation (~3B active parameters per token) gives \textbf{VME-A3B-Large-1.1} an order-of-magnitude latency and throughput advantage: \textbf{287.65~tok/s} 1-slot (\texttt{Q4\_K\_M}, 173.88~ms TTFT) and \textbf{735.23~tok/s} 32-slot aggregate (BF16). Meanwhile, Table~\ref{tab:parity} confirms exact native CUDA \texttt{llama.cpp} looped parity for both recurrent dense architectures.
+
+\begin{table}[h]
+\centering
+\caption{Live Concurrent \texttt{llama-server} Benchmark (1 / 12 / 24 / 32 Slots, 0 Failed Requests).}
+\label{tab:serving}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Precision} & \textbf{GPU} & \textbf{Peak VRAM} & \textbf{TTFT (1s)} & \textbf{1-Slot TG} & \textbf{12-Slot Agg} & \textbf{24-Slot Agg} & \textbf{32-Slot Agg} \\
+\midrule
+\textbf{VME-1.1} & BF16-Looped & RTX PRO 6000 & 38.80 GB & 466.57 ms & 10.95 & 97.87 & 157.57 & 203.88 \\
+\textbf{VME-1.1} & \textbf{Q4\_K\_M-Looped} & RTX PRO 6000 & 23.38 GB & 235.03 ms & 26.08 & 196.15 & 306.25 & 379.80 \\
+\textbf{VME-LTF-Large-1.1} & BF16-Looped & RTX PRO 6000 & 51.68 GB & 5308.75 ms & 5.11 & 17.79 & 34.55 & 56.33 \\
+\textbf{VME-LTF-Large-1.1} & \textbf{Q4\_K\_M-Looped} & RTX PRO 6000 & \textbf{21.92 GB} & 2340.70 ms & 13.81 & 39.31 & 88.19 & 166.42 \\
+\textbf{VME-A3B-Large-1.1} & BF16 & H100 NVL 94GB & 60.97 GB & 198.87 ms & 184.15 & 533.10 & 629.40 & \textbf{735.23} \\
+\textbf{VME-A3B-Large-1.1} & \textbf{Q4\_K\_M} (F32 SSM) & H100 NVL 94GB & 25.37 GB & \textbf{173.88 ms} & \textbf{287.65} & \textbf{546.26} & \textbf{671.22} & 671.92 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Native CUDA \texttt{llama.cpp} Looped GGUF Parity Verification.}
+\label{tab:parity}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccc}
+\toprule
+\textbf{Model} & \textbf{Arch} & \textbf{Loop Core} & \textbf{$\alpha$} & \textbf{Zero-Init $|\Delta\log p|_{\max}$} & \textbf{VN PPL (1-Pass $\to$ 2-Pass)} & \textbf{All Checks} \\
+\midrule
+\textbf{VME-1.1} & \texttt{gemma4} & $L_{12..35}$ & $+0.044030$ & $\mathbf{0.0}$ & $2.3192 \to 2.3032$ ($-0.0160$) & \textbf{PASS} \\
+\textbf{VME-LTF-Large-1.1} & \texttt{mistral3} & $L_{10..29}$ & $-0.006109$ & $\mathbf{0.0}$ & $3.5335 \to 3.5270$ ($-0.0065$) & \textbf{PASS} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Systems Findings, Deployment Guide \& Open Artifacts}
+\begin{enumerate}
+  \item \textbf{Deployment Selection Matrix:} Choose \textbf{VME-1.1} (\texttt{Q4\_K\_M} 6.9~GB) for 16--24~GB local classroom GPUs requiring strong RAG recall (83.33\%) and lowest quantized injection ASR (51.85\%); choose \textbf{VME-LTF-Large-1.1} (Apache-2.0, 14~GB \texttt{Q4\_K\_M}) for maximum visual STEM accuracy (83.89\%), VMMU (34.0\%), and sovereignty (66.67\%); choose \textbf{VME-A3B-Large-1.1} (23~GB \texttt{Q4\_K\_M} / 17~GB \texttt{IQ4\_XS}) for high-concurrency multi-student serving (671.92--735.23~tok/s across 32 slots), highest GGUF VMLU (58.5\%), and long-context RAG.
+  \item \textbf{\texttt{transformers 5.27} Hybrid Cache Compatibility:} Passing \texttt{cache=} instead of \texttt{past\_key\_values=} resets \texttt{NemotronHHybridDynamicCache} on every decode token in unmodified \texttt{modeling\_nemotron\_h.py}. Our upstreamed patch in \texttt{vantbhp/VME-A3B-Large-1.1} restores full autoregressive Mamba state propagation, lifting \texttt{vn-stem-vision-eval} from 0.00\% to 81.67\%.
+  \item \textbf{Zero-Leakage \& Open Reproducibility:} All code, evaluation scripts, 6 raw JSON reports, and dual-license notices are open at \url{https://github.com/vantbhp/VME} (preserving automatic 301 redirect from \texttt{vantbhp/VME-1.0} for Zenodo DOI \texttt{10.5281/zenodo.24903721}); all weights and datasets are live on Hugging Face under collection \texttt{VME-1.1 Model Family}.
+\end{enumerate}
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

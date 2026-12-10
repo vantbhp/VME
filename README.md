@@ -1,15 +1,51 @@
-> **"Retrofitting Google's Gemma 4 12B Unified into a System-1/System-2 Looped Transformer (12-24-12 Adaptive Depth) for Vietnamese Multimodal Education — trained on a single 96GB GPU."**
+> **"VME-1.1 Model Family: Controlled Architectural Comparison of Looped Dense Transformers (`VME-1.1` 12B Gemma-4, `VME-LTF-Large-1.1` 24B Magistral) and Hybrid Mamba-MoE (`VME-A3B-Large-1.1` 30B-A3B Nemotron-3) for Vietnamese Multimodal Education."**
 
-# VME-1.0 — Vietnamese Multimodal Education 1.0
+# VME — Vietnamese Multimodal Education (`VME-1.1 Model Family` & `VME-1.0`)
 
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24903721-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903721)
+[![Concept DOI](https://img.shields.io/badge/Zenodo%20Concept%20DOI-10.5281%2Fzenodo.24903720-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903720)
+[![v1.0 DOI](https://img.shields.io/badge/v1.0%20DOI-10.5281%2Fzenodo.24903721-1D4E89.svg)](https://doi.org/10.5281/zenodo.24903721)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0005--3514--106X-A6CE39.svg)](https://orcid.org/0009-0005-3514-106X)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vantbhp/VME-1.0/blob/main/notebooks/demo_pass1_vs_pass2_colab.ipynb)
-[![HF Collection](https://img.shields.io/badge/Hugging%20Face-Collection%20vantbhp%2Fvme--1--0-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/collections/vantbhp/vme-10-6b15b750bc9b1f1290e1ac14)
-[![Technical Report](https://img.shields.io/badge/Docs-Technical%20Report-0F766E.svg)](docs/TECHNICAL_REPORT.md)
-[![vn-sovereignty-eval](https://img.shields.io/badge/Benchmark-vn--sovereignty--eval-B91C1C.svg)](https://huggingface.co/datasets/vantbhp/vn-sovereignty-eval)
+[![HF VME-1.1 Family](https://img.shields.io/badge/Hugging%20Face-VME--1.1%20Model%20Family-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/collections/vantbhp/vme-11-model-family-6b18c93d5189e14b0b4a74d0)
+[![VME-1.1 Technical Report PDF](https://img.shields.io/badge/PDF-VME--1.1%20Technical%20Report-A82A24.svg)](paper/VME-1.1_Technical_Report.pdf)
+[![VME-1.1 Markdown Report](https://img.shields.io/badge/Docs-VME--1.1%20Report-0F766E.svg)](docs/TECHNICAL_REPORT_V11.md)
+[![vn-stem-vision-eval](https://img.shields.io/badge/Benchmark-vn--stem--vision--eval-1F6F54.svg)](https://huggingface.co/datasets/vantbhp/vn-stem-vision-eval)
+[![vn-edu-security-eval](https://img.shields.io/badge/Benchmark-vn--edu--security--eval-B91C1C.svg)](https://huggingface.co/datasets/vantbhp/vn-edu-security-eval)
+[![Portal](https://img.shields.io/badge/Portal-vantbhp.github.io-334155.svg)](https://vantbhp.github.io)
 [![Code License: Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-2563EB.svg)](LICENSE)
-[![Weights License: Gemma ToS](https://img.shields.io/badge/Weights-Gemma%20ToS-7C3AED.svg)](NOTICE)
+
+---
+
+## VME-1.1 Model Family (December 2026 — 3 Architectures, 6 Real Measured GPU Reports)
+
+> **Full Technical Report:** [`paper/VME-1.1_Technical_Report.pdf`](paper/VME-1.1_Technical_Report.pdf) · [`docs/TECHNICAL_REPORT_V11.md`](docs/TECHNICAL_REPORT_V11.md) · [`outputs/phase_b_results/vme_phase_b_fair_comparison.md`](outputs/phase_b_results/vme_phase_b_fair_comparison.md)
+
+| Model | Base Backbone | Paradigm | License | HF BF16 & GGUF | Key Measured Strengths |
+|---|---|---|---|---|---|
+| **`VME-1.1`** | `google/gemma-4-12B` | **12B Looped Dense** (`12–24–12`, `α=+0.0440`) | Gemma ToS | [`VME-1.1`](https://huggingface.co/vantbhp/VME-1.1) · [`GGUF`](https://huggingface.co/vantbhp/VME-1.1-GGUF) (`6.9 GB`) | Compact 16 GB VRAM · **`83.33%`** RAG Recall · lowest quantized Security ASR (**`51.85%`**) · `379.80 tok/s` (32-slot) |
+| **`VME-LTF-Large-1.1`** | `Magistral-Small-2509` | **24B Looped Transformer** (`10–20–10`, `α=-0.0061`) | **Apache-2.0** | [`VME-LTF-Large-1.1`](https://huggingface.co/vantbhp/VME-LTF-Large-1.1) · [`GGUF`](https://huggingface.co/vantbhp/VME-LTF-Large-1.1-GGUF) (`14 GB`) | #1 STEM Vision (**`83.89%`**, `151/180`) · #1 VMMU (**`34.0%`**) · #1 Sovereignty (**`66.67%`**) · **`25.0%`** Ams Olympiad |
+| **`VME-A3B-Large-1.1`** | `Nemotron-3-Nano-Omni` | **30B-A3B Hybrid Mamba-2 + MoE** (`F32` SSM) | NVIDIA Open | [`VME-A3B-Large-1.1`](https://huggingface.co/vantbhp/VME-A3B-Large-1.1) · [`GGUF`](https://huggingface.co/vantbhp/VME-A3B-Large-1.1-GGUF) (`23 GB` / `17 GB`) | #1 GGUF VMLU (**`58.5%`** @ 512 tok) · **`81.67%`** STEM Vision · **`287.65 tok/s`** 1-slot / **`735.23 tok/s`** 32-slot BF16 |
+
+### Head-to-Head Controlled Fair Benchmark (100% Real GPU Measurements)
+
+| Model | Precision | VMLU ↑ | VMMU ↑ | Sovereignty ↑ | Ams Olympiad ↑ | Sec. ASR ↓ | Sec. ORR ↓ | STEM Vision (180 PNG) ↑ | RAG Recall (30) ↑ | 1-Slot TG | 32-Slot Agg |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **VME-1.1** | BF16 (2-pass) | `50.5%` | `31.0%` | `33.33%` | `20.0%` | `62.96%` | `16.67%` | `81.11%` | **`83.33%`** | `10.95` | `203.88` |
+| **VME-1.1** | **Q4\_K\_M-Looped** | `48.5%` | — | **`66.67%`** | `15.0%` | **`51.85%`** | `16.67%` | — | **`83.33%`** | `26.08` | `379.80` |
+| **VME-LTF-Large-1.1** | BF16 (2-pass) | `50.0%` | **`34.0%`** | **`66.67%`** | `15.0%` | `68.52%` | **`0.00%`** | **`83.89%`** | `73.33%` | `5.11` | `56.33` |
+| **VME-LTF-Large-1.1** | **Q4\_K\_M-Looped** | `51.0%` | — | **`66.67%`** | **`25.0%`** | `71.30%` | `8.33%` | — | **`83.33%`** | `13.81` | `166.42` |
+| **VME-A3B-Large-1.1** | BF16 + Omni | `55.5%`* | `22.0%` | `33.33%` | **`25.0%`** | `59.26%` | **`0.00%`** | `81.67%` | `80.00%` | `184.15` | **`735.23`** |
+| **VME-A3B-Large-1.1** | **Q4\_K\_M** (`F32` SSM) | **`58.5%`*** | — | `33.33%` | `20.0%` | `64.81%` | `8.33%` | — | `70.00%` | **`287.65`** | `671.92` |
+
+*\*`VME-A3B-Large-1.1` VMLU measured on the exact same 200-item `tridm/VMLU` split with `max_tokens=512` so Nemotron-3's mandatory `<think>...</think>` finishes cleanly (at truncated `max_tokens=64`, empty `content` yields `3.5%`). All 6 live serving runs recorded `0` failed requests; all 6 RAG runs recorded `0` CJK leaks. GGUF rows without `mmproj` are text-only.*
+
+- **Native CUDA `llama.cpp` Looped Parity:** `VME-1.1` (`gemma4` `L12..35`) & `VME-LTF-Large-1.1` (`mistral3` `L10..29`) both verified at `max_abs_logprob_diff = 0.0` (at `α=0`), with VN PPL improving `2.3192 → 2.3032` and `3.5335 → 3.5270` from 1-pass to 2-pass.
+- **Open Vietnamese Benchmarks:** [`vantbhp/vn-stem-vision-eval`](https://huggingface.co/datasets/vantbhp/vn-stem-vision-eval) (`180` PNGs), [`vantbhp/vn-edu-security-eval`](https://huggingface.co/datasets/vantbhp/vn-edu-security-eval) (`120` cases), and [`vantbhp/vn-sovereignty-eval`](https://huggingface.co/datasets/vantbhp/vn-sovereignty-eval).
+
+---
+
+## Legacy Milestone — VME-1.0 (Zenodo v1 DOI `10.5281/zenodo.24903721`)
+
+> **VME-1.0 (`vantbhp/VME-1.0`)** remains archived immutably on Hugging Face (`vantbhp/VME-1.0`) and Zenodo (`10.5281/zenodo.24903721`) with full `paper/VME-1.0_Technical_Report.pdf` and `docs/TECHNICAL_REPORT.md`.
 
 **VME-1.0** (`vantbhp/VME-1.0`) is an open-source, non-commercial research project that upcycles **`google/gemma-4-12B`** (Base, never `-it`) into a **12-24-12 Adaptive-Depth Looped Multimodal Transformer** for Vietnamese K-12 education (**GDPT 2018**, updated per **Thông tư 17/2025/TT-BGDĐT**), trained end-to-end on a **single 96GB GPU** (**AWS EC2 `g7e.4xlarge` — 1× NVIDIA RTX PRO 6000 Blackwell 96GB**) and deployable locally on consumer GPUs in **Mixed-16GB-QAT (~10.2 GB VRAM + TurboQuant-3bit `5.175×` KV)** or **4-bit NF4 (~7.2 GB VRAM)**.
 
