@@ -96,6 +96,12 @@ class LoopedDenseConfig:
         p.write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
         return p
 
+    @classmethod
+    def from_json(cls, path: str | Path) -> "LoopedDenseConfig":
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        valid = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        return cls(**valid)
+
 
 def resolve_decoder_layers(model: nn.Module) -> nn.ModuleList:
     """Locate the transformer `layers` ModuleList inside Mistral3 / Llama / Gemma / PEFT models."""
@@ -200,6 +206,21 @@ class LoopedDenseForConditionalGeneration(nn.Module):
 
     def _new_isolated_cache(self, p1_cache: Any) -> Any:
         if p1_cache is not None:
+            if hasattr(p1_cache, "turboquant_key_bits"):
+                from architecture.turboquant_kv_cache import TurboQuantDynamicCache
+
+                cfg = getattr(p1_cache, "config", None)
+                if cfg is None:
+                    base_cfg = getattr(self.base_model, "config", None)
+                    if base_cfg is not None:
+                        cfg = getattr(base_cfg, "text_config", base_cfg)
+                return TurboQuantDynamicCache(
+                    config=cfg,
+                    key_bits=int(p1_cache.turboquant_key_bits),
+                    value_bits=int(p1_cache.turboquant_value_bits),
+                    seed=int(getattr(p1_cache, "turboquant_seed", 2026)) + 50021,
+                    use_triton=bool(getattr(p1_cache, "turboquant_use_triton", True)),
+                )
             cache_cls = type(p1_cache)
             cfg = getattr(p1_cache, "config", None)
             if cfg is None:
@@ -361,12 +382,32 @@ class LoopedDenseForConditionalGeneration(nn.Module):
             self._active_use_cache = prev_use_cache
             self._captured_core_kwargs = {}
 
-    def generate(self, *args: Any, num_loops: int | None = None, **kwargs: Any) -> Any:
+    def generate(
+        self,
+        *args: Any,
+        num_loops: int | None = None,
+        use_turboquant: bool = False,
+        turboquant_key_bits: int = 3,
+        turboquant_value_bits: int = 3,
+        turboquant_use_triton: bool = True,
+        **kwargs: Any,
+    ) -> Any:
         prev_loops = self._active_num_loops
         prev_use_cache = self._active_use_cache
         self._active_num_loops = int(self.loop_config.default_num_loops if num_loops is None else num_loops)
         self._active_use_cache = kwargs.get("use_cache", True)
         self.reset_pass2_cache()
+        if use_turboquant and "past_key_values" not in kwargs and "cache" not in kwargs:
+            from architecture.turboquant_kv_cache import TurboQuantDynamicCache
+
+            base_cfg = getattr(self.base_model, "config", None)
+            cfg = getattr(base_cfg, "text_config", base_cfg) if base_cfg is not None else None
+            kwargs["past_key_values"] = TurboQuantDynamicCache(
+                config=cfg,
+                key_bits=turboquant_key_bits,
+                value_bits=turboquant_value_bits,
+                use_triton=turboquant_use_triton,
+            )
         try:
             return self.base_model.generate(*args, **kwargs)
         finally:

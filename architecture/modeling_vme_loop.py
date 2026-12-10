@@ -643,6 +643,7 @@ class VME1LoopForConditionalGeneration(nn.Module):
         key_bits: int = 3,
         value_bits: int = 3,
         seed: int = 2026,
+        use_triton: bool = True,
     ) -> Any:
         """Create the native KV cache (`TurboQuantDynamicCache`, `DynamicCache`, or `LastPassOnlyKVCache`)."""
         if use_turboquant:
@@ -654,6 +655,7 @@ class VME1LoopForConditionalGeneration(nn.Module):
                 key_bits=key_bits,
                 value_bits=value_bits,
                 seed=seed,
+                use_triton=use_triton,
             )
         if "cache" in self._layer_sig_params:
             try:
@@ -1337,6 +1339,8 @@ class VME1LoopForConditionalGeneration(nn.Module):
         use_turboquant: bool = False,
         turboquant_key_bits: int = 3,
         turboquant_value_bits: int = 3,
+        turboquant_use_triton: bool = True,
+        past_key_values: Any = None,
         **kwargs: Any,
     ) -> torch.LongTensor:
         """Autoregressive decoding using native Last-Pass-Only KV Cache."""
@@ -1354,12 +1358,18 @@ class VME1LoopForConditionalGeneration(nn.Module):
             eos_ids.add(int(pad_token_id))
 
         active_loops = self.loop_config.default_num_loops if num_loops is None else int(num_loops)
-        past_kv = self.create_kv_cache(
-            use_turboquant=use_turboquant,
-            key_bits=turboquant_key_bits,
-            value_bits=turboquant_value_bits,
+        past_kv = (
+            past_key_values
+            if past_key_values is not None
+            else self.create_kv_cache(
+                use_turboquant=use_turboquant,
+                key_bits=turboquant_key_bits,
+                value_bits=turboquant_value_bits,
+                use_triton=turboquant_use_triton,
+            )
         )
         kwargs.pop("use_cache", None)
+        kwargs.pop("min_new_tokens", None)
         for step in range(int(max_new_tokens)):
             step_in = cur_ids if step == 0 else cur_ids[:, -1:]
             step_kwargs = kwargs if step == 0 else {}

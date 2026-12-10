@@ -91,6 +91,17 @@ Looped Transformers only justify their architectural complexity if **Pass 2 (Sys
 | **`Mixed-16GB-QAT + TurboQuant-3bit`** *(FWHT + Lloyd-Max + 1-bit QJL)* | **`10.23 GB`** | `63.5% / 62.5%` | `27.0%` → `29.0%` (`+2.0%`) | — | `0` | **`31.76 MB` (`5.175×`)** |
 | **`All-4bit-NF4`** *(Uniform 4-bit Control, 12 GB RTX 3060)* | **`7.15 GB`** (`7.21 GB` peak) | `61.0% / 60.5%` (`-4.0%`) | `27.0% / 31.0%` | `70.0%` (`-30%`) | `0` | BF16 |
 
+#### Fused Triton TurboQuant Kernel Benchmark (NVIDIA H100 NVL · 2D Kronecker FWHT + Lloyd-Max + 1-Bit QJL)
+
+Implemented in [`architecture/turboquant_triton.py`](architecture/turboquant_triton.py) and auto-dispatched inside `TurboQuantDynamicCache` (preserving `LinearAttentionLayer` / `DummyLayer` states untouched on hybrid architectures). Factorizing Sylvester-Hadamard matrices via 2D Kronecker products (`H_128 = H_16 ⊗ H_8`, `H_256 = H_16 ⊗ H_16`, `H_512 = H_32 ⊗ H_16`) keeps SRAM under `5 KB` with `<= 1 ULP BF16` cross-decode parity (`max_abs_diff <= 0.01562`, `inner_product_cosine = 0.968–0.973`) — full raw JSON in [`docs/benchmarks/turboquant_triton_benchmark.json`](docs/benchmarks/turboquant_triton_benchmark.json):
+
+| Model / Architecture | Attention Geometry | Kernel Speedup (`seq=256..4096`) | KV Compression | E2E 128-tok PyTorch TQ → **Fused Triton TQ** | E2E Speedup (vs PyTorch TQ) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`VME-1.1`** *(12B Looped Gemma-4, 2-pass)* | `D=256` sliding / `D=512` global (`48` layers) | **`3.79×–4.60×`** / **`4.77×–8.32×`** | **`5.175×`** (`90.07 → 17.40 MB`) | `4.73 →` **`9.09 tok/s`** (`0` CJK) | **`1.92×`** |
+| **`VME-LTF-Large-1.1`** *(24B Looped Magistral, 2-pass)* | `D=128` (`40` layers, 2D Kronecker `16×8`) | **`4.22×–4.27×`** (`0.744–0.772 ms`) | **`5.020×`** (`25.47 → 5.07 MB`) | `5.49 →` **`13.12 tok/s`** (`0` CJK) | **`2.39×`** |
+| **`VME-A3B-Large-1.1`** *(30B-A3B Hybrid Mamba-MoE)* | `D=128` Attention (`Mamba SSM F32` intact) | **`4.24×–4.25×`** (`0.764–0.774 ms`) | **`5.020×`** | *(vLLM serving: `184.15` / `735.23 tok/s`)* | — |
+| **`QVăn-30B`** *(Qwen3.8-27B Hybrid Linear/Full)* | `D=256` (`16` Full-Attn; `48` Linear intact) | **`4.51×–4.54×`** (`0.768–0.772 ms`) | **`5.172×`** (`13.06 → 2.53 MB`) | `10.75 →` **`16.31 tok/s`** (`0` CJK) | **`1.52×`** |
+
 ![Stage Evolution](outputs/figures/fig1_stage_evolution.svg)
 ![5-Way Quantization & TurboQuant Ablation](outputs/figures/fig2_quant_5way_turboquant.svg)
 

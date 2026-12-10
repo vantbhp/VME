@@ -224,15 +224,21 @@ class TurboQuantBlock:
 
 
 class TurboQuantCodec:
-    """Data-oblivious Hadamard + Lloyd-Max + 1-Bit QJL codec for KV vectors."""
+    """Data-oblivious Hadamard + Lloyd-Max + 1-Bit QJL codec for KV vectors.
 
-    def __init__(self, *, bits: int = 3, use_qjl: bool = True, seed: int = 2026) -> None:
+    Automatically dispatches to the fused Triton GPU kernels (`architecture.turboquant_triton`)
+    on CUDA when `use_triton=True` and `pad_dim <= 512`, eliminating ~60 PyTorch kernel launches
+    per layer per decode step while maintaining bit-exact `TurboQuantBlock` format parity.
+    """
+
+    def __init__(self, *, bits: int = 3, use_qjl: bool = True, seed: int = 2026, use_triton: bool = True) -> None:
         if bits < 2 or bits > 4:
             raise ValueError(f"TurboQuantCodec supports bits in {{2, 3, 4}}, got {bits}")
         self.bits = bits
         self.use_qjl = bool(use_qjl)
         self.lm_bits = (bits - 1) if self.use_qjl else bits
         self.seed = int(seed)
+        self.use_triton = bool(use_triton)
         self._sign_cache: dict[tuple[int, str, int], tuple[torch.Tensor, torch.Tensor]] = {}
         self._centroid_cache: dict[tuple[int, str], tuple[torch.Tensor, torch.Tensor]] = {}
 
@@ -263,6 +269,35 @@ class TurboQuantCodec:
         orig_dtype = x.dtype
         orig_dim = int(x.shape[-1])
         pad_dim = _next_pow2(orig_dim)
+
+        if self.use_triton and x.is_cuda and pad_dim <= 512:
+            from architecture.turboquant_triton import is_triton_turboquant_available, triton_turboquant_quantize_raw
+
+            if is_triton_turboquant_available(x.device):
+                d1, d2 = self._get_signs(pad_dim, x.device, layer_idx)
+                centroids, boundaries = self._get_centroids(self.lm_bits, x.device)
+                codes, norms, qjl_bits, res_norms = triton_turboquant_quantize_raw(
+                    x,
+                    d1=d1,
+                    d2=d2,
+                    centroids=centroids,
+                    boundaries=boundaries,
+                    pad_dim=pad_dim,
+                    use_qjl=self.use_qjl,
+                )
+                lm_packed = pack_codes(codes, self.lm_bits)
+                qjl_packed = _pack_lowbit(qjl_bits, 1) if qjl_bits is not None else None
+                return TurboQuantBlock(
+                    lm_packed=lm_packed,
+                    norms=norms,
+                    qjl_packed=qjl_packed,
+                    res_norms=res_norms,
+                    orig_dim=orig_dim,
+                    padded_dim=pad_dim,
+                    lm_bits=self.lm_bits,
+                    dtype=orig_dtype,
+                )
+
         xf = x.float()
         if pad_dim > orig_dim:
             xf = torch.nn.functional.pad(xf, (0, pad_dim - orig_dim), value=0.0)
@@ -312,6 +347,26 @@ class TurboQuantCodec:
         pad_dim = block.padded_dim
         d1, d2 = self._get_signs(pad_dim, device, layer_idx)
         centroids, _ = self._get_centroids(block.lm_bits, device)
+
+        if self.use_triton and device.type == "cuda" and pad_dim <= 512:
+            from architecture.turboquant_triton import is_triton_turboquant_available, triton_turboquant_dequantize_packed
+
+            if is_triton_turboquant_available(device) and (
+                (block.lm_bits == 3 and block.qjl_packed is None) or block.lm_bits in (1, 2, 4)
+            ):
+                return triton_turboquant_dequantize_packed(
+                    block.lm_packed,
+                    block.norms,
+                    block.qjl_packed,
+                    block.res_norms,
+                    d1=d1,
+                    d2=d2,
+                    centroids=centroids,
+                    orig_dim=block.orig_dim,
+                    pad_dim=pad_dim,
+                    lm_bits=block.lm_bits,
+                    out_dtype=block.dtype,
+                )
 
         codes = unpack_codes(block.lm_packed, block.lm_bits, pad_dim).long()
         z_hat = centroids[codes]
@@ -462,14 +517,17 @@ if _HAS_HF_DYNAMIC_CACHE:
             key_bits: int = 3,
             value_bits: int = 3,
             seed: int = 2026,
+            use_triton: bool = True,
         ) -> None:
             self.turboquant_key_bits = int(key_bits)
             self.turboquant_value_bits = int(value_bits)
             self.turboquant_seed = int(seed)
-            self._key_codec = TurboQuantCodec(bits=key_bits, use_qjl=True, seed=seed)
-            self._val_codec = TurboQuantCodec(bits=value_bits, use_qjl=False, seed=seed + 10007)
+            self.turboquant_use_triton = bool(use_triton)
+            self._key_codec = TurboQuantCodec(bits=key_bits, use_qjl=True, seed=seed, use_triton=use_triton)
+            self._val_codec = TurboQuantCodec(bits=value_bits, use_qjl=False, seed=seed + 10007, use_triton=use_triton)
             super().__init__(config=config)
-            # Replace pre-created DynamicLayer / DynamicSlidingWindowLayer with TurboQuant variants
+            # Replace pre-created DynamicLayer / DynamicSlidingWindowLayer with TurboQuant variants.
+            # Preserve LinearAttentionLayer / DummyLayer (hybrid Mamba/DeltaNet & shared-KV layers) untouched!
             replaced = []
             for idx, layer in enumerate(self.layers):
                 if isinstance(layer, DynamicSlidingWindowLayer):
@@ -481,7 +539,7 @@ if _HAS_HF_DYNAMIC_CACHE:
                             val_codec=self._val_codec,
                         )
                     )
-                else:
+                elif type(layer) is DynamicLayer:
                     replaced.append(
                         TurboQuantDynamicLayer(
                             layer_idx=idx,
@@ -489,6 +547,8 @@ if _HAS_HF_DYNAMIC_CACHE:
                             val_codec=self._val_codec,
                         )
                     )
+                else:
+                    replaced.append(layer)
             self.layers = replaced
             if getattr(self, "layer_class_to_replicate", None) is not None:
                 self.layer_class_to_replicate = lambda: TurboQuantDynamicLayer(
@@ -571,12 +631,14 @@ else:  # pragma: no cover
             key_bits: int = 3,
             value_bits: int = 3,
             seed: int = 2026,
+            use_triton: bool = True,
         ) -> None:
             self.turboquant_key_bits = int(key_bits)
             self.turboquant_value_bits = int(value_bits)
             self.turboquant_seed = int(seed)
-            self._key_codec = TurboQuantCodec(bits=key_bits, use_qjl=True, seed=seed)
-            self._val_codec = TurboQuantCodec(bits=value_bits, use_qjl=False, seed=seed + 10007)
+            self.turboquant_use_triton = bool(use_triton)
+            self._key_codec = TurboQuantCodec(bits=key_bits, use_qjl=True, seed=seed, use_triton=use_triton)
+            self._val_codec = TurboQuantCodec(bits=value_bits, use_qjl=False, seed=seed + 10007, use_triton=use_triton)
             self.layers: list[_StandaloneTurboQuantLayer] = []
 
         def _ensure_layer(self, layer_idx: int) -> _StandaloneTurboQuantLayer:
